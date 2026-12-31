@@ -33,18 +33,15 @@ async function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
 
 function buildCompactRemoteRequest(request: NativeQuranExportRequest): NativeQuranExportRequest {
   const compactBackgrounds: MediaAsset[] = (request.backgrounds || [])
-    .filter((bg) => bg.url && !bg.url.startsWith('data:'))
-    .slice(0, 40)
+    .filter((bg) => {
+      const u = bg.previewUrl || bg.url || '';
+      return u && !u.startsWith('data:');
+    })
+    .slice(0, 60)
     .map((bg) => ({
-      id: bg.id,
-      type: bg.type,
-      url: bg.url,
-      thumbnailUrl: bg.thumbnailUrl && !bg.thumbnailUrl.startsWith('data:') ? bg.thumbnailUrl : bg.url,
+      ...bg,
       title: '',
-      category: bg.category,
-      durationSeconds: bg.durationSeconds,
-      width: bg.width,
-      height: bg.height,
+      previewUrl: bg.previewUrl && !bg.previewUrl.startsWith('data:') ? bg.previewUrl : bg.url,
     }));
 
   const safeSelection = request.selection
@@ -79,18 +76,23 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
     message: string,
     extra: Partial<ExportProgressState> = {}
   ) => {
+    const rawEta = extra.etaSeconds !== undefined
+      ? extra.etaSeconds
+      : calculateEtaSeconds(percent, Date.now() - startedAt);
+    const safeEta = typeof rawEta === 'number' && Number.isFinite(rawEta) ? rawEta : null;
+
     onProgress({
       status,
       percent: Math.max(0, Math.min(100, Math.round(percent))),
       currentChunk: 0,
       totalChunks: 1,
-      etaSeconds: calculateEtaSeconds(percent, Date.now() - startedAt),
       message,
       totalParts: expectedFileCount || 1,
       currentPart: 1,
       completedParts: completedParts.map((p) => ({ ...p })),
       savedToFolder: null,
       ...extra,
+      etaSeconds: safeEta,
     });
   };
 
