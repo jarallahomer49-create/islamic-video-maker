@@ -1,4 +1,4 @@
-import type { ExportPartSummary, ExportProgressState } from '../types/studio';
+import type { ExportPartSummary, ExportProgressState, MediaAsset } from '../types/studio';
 import type { NativeExportJobStatus, NativeQuranExportRequest } from '../types/export';
 import { calculateEtaSeconds } from './exportPlanner';
 
@@ -31,25 +31,38 @@ async function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/**
- * Strips heavy verse/timing arrays from the request payload so Vercel's 4.5MB body limit
- * is never exceeded (413 Payload Too Large). The GitHub Actions runner fetches the full
- * Quran text and timings directly on the server.
- */
-function buildLightweightRemotePayload(request: NativeQuranExportRequest): Record<string, unknown> {
-  const {
-    // Exclude any heavy arrays that bloat the JSON payload beyond Vercel's 4.5MB limit
-    verses,
-    segments,
-    timings,
-    ayahs,
-    quranData,
-    ...lightweightRest
-  } = request as NativeQuranExportRequest & Record<string, unknown>;
+function buildCompactRemoteRequest(request: NativeQuranExportRequest): NativeQuranExportRequest {
+  const compactBackgrounds: MediaAsset[] = (request.backgrounds || [])
+    .filter((bg) => bg.url && !bg.url.startsWith('data:'))
+    .slice(0, 40)
+    .map((bg) => ({
+      id: bg.id,
+      type: bg.type,
+      url: bg.url,
+      thumbnailUrl: bg.thumbnailUrl && !bg.thumbnailUrl.startsWith('data:') ? bg.thumbnailUrl : bg.url,
+      title: '',
+      category: bg.category,
+      durationSeconds: bg.durationSeconds,
+      width: bg.width,
+      height: bg.height,
+    }));
+
+  const safeSelection = request.selection
+    ? {
+        ...request.selection,
+        queue: (request.selection.queue || []).slice(0, 114),
+      }
+    : request.selection;
 
   return {
-    ...lightweightRest,
-    fetchQuranOnRunner: true,
+    quality: request.quality,
+    layout: request.layout,
+    style: request.style,
+    reciterId: request.reciterId,
+    reciterName: request.reciterName,
+    selection: safeSelection,
+    backgrounds: compactBackgrounds,
+    bgLoopMode: request.bgLoopMode,
   };
 }
 
@@ -96,12 +109,12 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
       isArabicUi ? 'جاري إنشاء مهمة التصدير السحابية...' : 'Creating cloud export job...'
     );
 
-    const lightweightPayload = buildLightweightRemotePayload(request);
+    const compactRequest = buildCompactRemoteRequest(request);
 
     const createRes = await fetch('/api/export/remote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(lightweightPayload),
+      body: JSON.stringify(compactRequest),
       signal: abortSignal,
     });
     if (!createRes.ok) {
