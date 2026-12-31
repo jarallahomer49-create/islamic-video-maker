@@ -4,6 +4,9 @@ import type { AspectRatio, ExportProgressState } from '../types/studio';
 import { formatEtaArabic, type ExportLayout } from '../utils/exportPlanner';
 import type { UiStrings } from '../utils/i18n';
 
+// All ratios the studio supports, so the modal always reflects the studio's current choice
+const ASPECT_OPTIONS: AspectRatio[] = ['16:9', '9:16', '1:1', '4:5', '4:3', '3:4', '21:9', '2:3'];
+
 export interface ExportPlanPreview {
   count: number;
   labels: string[];
@@ -233,36 +236,36 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div className="space-y-2">
                 <span className="block text-xs font-semibold text-[#F4F1EA]">{ui.exportAspectLabel}</span>
                 <div
-                  className="grid grid-cols-2 gap-2.5"
+                  className="grid grid-cols-4 gap-2"
                   role="radiogroup"
                   aria-label={ui.exportAspectLabel}
                 >
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={aspectRatio === '9:16'}
-                    onClick={() => onAspectRatioChange?.('9:16')}
-                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                      aspectRatio === '9:16'
-                        ? 'border-[#1E8A6B] bg-[#14352B] text-[#E6F7F0]'
-                        : 'border-[#1D3028] bg-[#0B1511] text-[#9BA8A1] hover:border-[#2A4A3D]'
-                    }`}
-                  >
-                    {ui.exportAspectVertical}
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={aspectRatio === '16:9'}
-                    onClick={() => onAspectRatioChange?.('16:9')}
-                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                      aspectRatio === '16:9'
-                        ? 'border-[#1E8A6B] bg-[#14352B] text-[#E6F7F0]'
-                        : 'border-[#1D3028] bg-[#0B1511] text-[#9BA8A1] hover:border-[#2A4A3D]'
-                    }`}
-                  >
-                    {ui.exportAspectHorizontal}
-                  </button>
+                  {ASPECT_OPTIONS.map((ratio) => {
+                    const selected = aspectRatio === ratio;
+                    const hint =
+                      ratio === '9:16'
+                        ? ui.exportAspectVertical.replace(ratio, '').trim()
+                        : ratio === '16:9'
+                        ? ui.exportAspectHorizontal.replace(ratio, '').trim()
+                        : '';
+                    return (
+                      <button
+                        key={ratio}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => onAspectRatioChange?.(ratio)}
+                        className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-1.5 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                          selected
+                            ? 'border-[#1E8A6B] bg-[#14352B] text-[#E6F7F0]'
+                            : 'border-[#1D3028] bg-[#0B1511] text-[#9BA8A1] hover:border-[#2A4A3D]'
+                        }`}
+                      >
+                        <span dir="ltr">{ratio}</span>
+                        {hint ? <span className="text-[10px] font-semibold opacity-80">{hint}</span> : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
