@@ -1,12 +1,5 @@
 name: Render Quran Video
 
-# Long exports (full Mushaf / long surahs) are rendered here, in the background, on a free
-# ubuntu-latest runner with native FFmpeg — so the website stays light on Vercel and on the
-# visitor's phone. Triggered by the Vercel API via the GitHub workflow_dispatch endpoint.
-#
-# Required repository secrets:
-#   PIXABAY_API_KEY  (optional) — only if the background pool needs a live Pixabay fetch.
-# The release upload uses the automatic GITHUB_TOKEN (or an optional GH_TOKEN secret).
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +12,6 @@ on:
         required: true
         type: string
 
-# The run title is the lookup key the API uses to follow this specific job's progress.
 run-name: quran-${{ inputs.jobId }}
 
 permissions:
@@ -60,21 +52,23 @@ jobs:
             --title "Quran render ${{ inputs.jobId }}" \
             --notes "Auto-generated video export. This release is deleted automatically after 24 hours." \
             --latest=false
+          sleep 5
 
       - name: Upload video files
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "render-${{ inputs.jobId }}" \
-            --repo "${{ github.repository }}" \
-            --clobber \
-            "${{ runner.temp }}/quran-render"/*.mp4
+          for f in "${{ runner.temp }}/quran-render"/*.mp4; do
+            gh release upload "render-${{ inputs.jobId }}" "$f" \
+              --repo "${{ github.repository }}" \
+              --clobber
+          done
 
       - name: Upload manifest
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "render-${{ inputs.jobId }}" \
+            "${{ runner.temp }}/quran-render/manifest.json" \
             --repo "${{ github.repository }}" \
-            --clobber \
-            "${{ runner.temp }}/quran-render/manifest.json"
+            --clobber
