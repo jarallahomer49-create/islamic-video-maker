@@ -11,8 +11,6 @@ export interface RemoteExportRunOptions {
 }
 
 const POLL_INTERVAL_MS = 5000;
-// Upper bound for the interpolated percent while each long stage is still running, so the bar
-// keeps moving between GitHub's coarse step updates without ever claiming the job is finished.
 const RENDER_CEILING = 88;
 const PACKAGING_CEILING = 98;
 
@@ -34,10 +32,27 @@ async function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Runs a long Quran export on a background GitHub Actions runner (via the Vercel API) instead of
- * on the visitor's device. Polls the API for progress and, once the workflow finishes, exposes the
- * direct download link(s) for the published GitHub Release assets.
+ * Strips heavy verse/timing arrays from the request payload so Vercel's 4.5MB body limit
+ * is never exceeded (413 Payload Too Large). The GitHub Actions runner fetches the full
+ * Quran text and timings directly on the server.
  */
+function buildLightweightRemotePayload(request: NativeQuranExportRequest): Record<string, unknown> {
+  const {
+    // Exclude any heavy arrays that bloat the JSON payload beyond Vercel's 4.5MB limit
+    verses,
+    segments,
+    timings,
+    ayahs,
+    quranData,
+    ...lightweightRest
+  } = request as NativeQuranExportRequest & Record<string, unknown>;
+
+  return {
+    ...lightweightRest,
+    fetchQuranOnRunner: true,
+  };
+}
+
 export async function runRemoteQuranExport(options: RemoteExportRunOptions): Promise<void> {
   const { request, expectedFileCount, isArabicUi, abortSignal, onProgress } = options;
   const startedAt = Date.now();
@@ -81,10 +96,12 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
       isArabicUi ? 'جاري إنشاء مهمة التصدير السحابية...' : 'Creating cloud export job...'
     );
 
+    const lightweightPayload = buildLightweightRemotePayload(request);
+
     const createRes = await fetch('/api/export/remote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      body: JSON.stringify(lightweightPayload),
       signal: abortSignal,
     });
     if (!createRes.ok) {
@@ -156,8 +173,6 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
         return;
       }
 
-      // Server reports coarse stage boundaries; interpolate the bar between them so it keeps
-      // moving during the long render step (the server value always wins when it is higher).
       const ceiling = job.status === 'muxing' ? PACKAGING_CEILING : RENDER_CEILING;
       displayedPercent = Math.max(displayedPercent, job.percent);
       if (displayedPercent < ceiling) {
