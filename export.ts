@@ -1,74 +1,214 @@
-import type { BgLoopMode, MediaAsset, VideoStyleSettings } from './studio';
+import type { ExportPartSummary, ExportProgressState, MediaAsset } from '../types/studio';
+import type { NativeExportJobStatus, NativeQuranExportRequest } from '../types/export';
+import { calculateEtaSeconds } from './exportPlanner';
 
-export interface NativeQuranExportSelection {
-  mode: 'single' | 'custom' | 'multi' | 'full-mushaf';
-  surahStart: number;
-  surahEnd: number;
-  fromAyah: number;
-  toAyah: number;
-  queue: Array<{ surahNumber: number; fromAyah: number; toAyah: number }>;
-  repeatMode: 'count' | 'duration';
-  repeatCount: number;
-  targetMinutes: number;
+export interface RemoteExportRunOptions {
+  request: NativeQuranExportRequest;
+  expectedFileCount: number;
+  isArabicUi: boolean;
+  abortSignal: AbortSignal;
+  onProgress: (state: ExportProgressState) => void;
 }
 
-export interface NativeQuranExportRequest {
-  quality: '1080p' | '720p';
-  layout: 'separate' | 'grouped' | 'single';
-  style: VideoStyleSettings;
-  reciterId: string;
-  reciterName?: string;
-  selection: NativeQuranExportSelection;
-  backgrounds: MediaAsset[];
-  bgLoopMode: BgLoopMode;
+const POLL_INTERVAL_MS = 5000;
+const RENDER_CEILING = 88;
+const PACKAGING_CEILING = 98;
+const MAX_REMOTE_BACKGROUNDS = 120;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+async function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
-export interface NativeExportFileInfo {
-  index: number;
-  filename: string;
-  label: string;
-  durationMs: number;
-  sizeBytes: number;
-  downloadUrl: string;
+/**
+ * Compacts the request payload so it never exceeds Vercel's 4.5MB body limit (HTTP 413)
+ * or GitHub Actions' 65KB workflow_dispatch input limit.
+ */
+function buildCompactRemoteRequest(request: NativeQuranExportRequest): NativeQuranExportRequest {
+  const compactBackgrounds: MediaAsset[] = (request.backgrounds || [])
+    .slice(0, MAX_REMOTE_BACKGROUNDS)
+    .map((bg) => ({
+      id: bg.id,
+      type: bg.type,
+      url: bg.url,
+      thumbnailUrl: bg.thumbnailUrl || bg.url,
+      title: bg.title || '',
+      category: bg.category,
+      durationSeconds: bg.durationSeconds,
+      width: bg.width,
+      height: bg.height,
+    }));
+
+  return {
+    ...request,
+    backgrounds: compactBackgrounds,
+  };
 }
 
-export type NativeExportJobState =
-  | 'preparing'
-  | 'rendering'
-  | 'muxing'
-  | 'completed'
-  | 'error'
-  | 'cancelled';
+export async function runRemoteQuranExport(options: RemoteExportRunOptions): Promise<void> {
+  const { request, expectedFileCount, isArabicUi, abortSignal, onProgress } = options;
+  const startedAt = Date.now();
+  let jobId: string | null = null;
+  let displayedPercent = 3;
+  const completedParts: ExportPartSummary[] = [];
 
-export interface NativeExportJobStatus {
-  id: string;
-  status: NativeExportJobState;
-  percent: number;
-  message: string;
-  etaSeconds: number | null;
-  totalParts: number;
-  currentPart: number;
-  currentPartLabel?: string;
-  totalFiles: number;
-  completedFiles: NativeExportFileInfo[];
-  error?: string;
-  framesDone?: number;
-  framesTotal?: number;
-  blocksDone?: number;
-  blocksTotal?: number;
-  startedAt: number;
-  finishedAt?: number;
-}
+  const emit = (
+    status: ExportProgressState['status'],
+    percent: number,
+    message: string,
+    extra: Partial<ExportProgressState> = {}
+  ) => {
+    onProgress({
+      status,
+      percent: Math.max(0, Math.min(100, Math.round(percent))),
+      currentChunk: 0,
+      totalChunks: 1,
+      etaSeconds: calculateEtaSeconds(percent, Date.now() - startedAt),
+      message,
+      totalParts: expectedFileCount || 1,
+      currentPart: 1,
+      completedParts: completedParts.map((p) => ({ ...p })),
+      savedToFolder: null,
+      ...extra,
+    });
+  };
 
-export interface NativeExportCapabilities {
-  native: boolean;
-  ffmpeg?: string;
-  canvas?: boolean;
-  maxSingleDurationMs?: number;
-  reason?: string;
-  /**
-   * True when long exports can be offloaded to a background GitHub Actions runner
-   * (used on serverless hosts such as Vercel where an in-memory job cannot survive).
-   */
-  remote?: boolean;
+  const cancelRemote = async (id: string) => {
+    try {
+      await fetch(`/api/export/remote/${id}`, { method: 'DELETE', keepalive: true });
+    } catch {
+      // Best effort
+    }
+  };
+
+  try {
+    emit(
+      'preparing',
+      2,
+      isArabicUi ? 'جاري إنشاء مهمة التصدير السحابية...' : 'Creating cloud export job...'
+    );
+
+    const compactRequest = buildCompactRemoteRequest(request);
+
+    const createRes = await fetch('/api/export/remote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(compactRequest),
+      signal: abortSignal,
+    });
+    if (!createRes.ok) {
+      let errMessage = '';
+      try {
+        const data = (await createRes.json()) as { error?: string };
+        errMessage = data.error || '';
+      } catch {
+        // ignore body parse errors
+      }
+      throw new Error(errMessage || 'REMOTE_CREATE_FAILED');
+    }
+    const created = (await createRes.json()) as NativeExportJobStatus;
+    jobId = created.id;
+
+    for (;;) {
+      if (abortSignal.aborted) {
+        await cancelRemote(jobId);
+        emit('cancelled', 0, 'تم إلغاء عملية التصدير', { etaSeconds: null });
+        return;
+      }
+      await waitWithAbort(POLL_INTERVAL_MS, abortSignal);
+      if (abortSignal.aborted) {
+        await cancelRemote(jobId);
+        emit('cancelled', 0, 'تم إلغاء عملية التصدير', { etaSeconds: null });
+        return;
+      }
+
+      const statusRes = await fetch(`/api/export/remote/${jobId}`, { cache: 'no-store' });
+      if (!statusRes.ok) throw new Error('STATUS_FAILED');
+      const job = (await statusRes.json()) as NativeExportJobStatus;
+
+      if (job.status === 'error') {
+        const message = job.error || job.message || 'تعذر إكمال عملية التصدير. أعد المحاولة.';
+        emit('error', 0, message, { error: message, etaSeconds: null });
+        return;
+      }
+      if (job.status === 'cancelled') {
+        emit('cancelled', 0, 'تم إلغاء عملية التصدير', { etaSeconds: null });
+        return;
+      }
+      if (job.status === 'completed') {
+        for (const file of job.completedFiles) {
+          completedParts.push({
+            index: file.index + 1,
+            label: file.label,
+            filename: file.filename,
+            downloadUrl: file.downloadUrl,
+            sizeBytes: file.sizeBytes,
+          });
+        }
+        const last = job.completedFiles[job.completedFiles.length - 1];
+        emit(
+          'completed',
+          100,
+          job.message ||
+            (isArabicUi
+              ? 'اكتمل إنشاء الفيديو بنجاح! جاهز للتحميل بصيغة MP4.'
+              : 'Export complete! Your MP4 is ready to download.'),
+          {
+            etaSeconds: 0,
+            totalParts: Math.max(1, job.completedFiles.length),
+            currentPart: Math.max(1, job.completedFiles.length),
+            completedParts: completedParts.map((p) => ({ ...p })),
+            downloadUrl: last?.downloadUrl,
+            downloadFilename: last?.filename,
+          }
+        );
+        return;
+      }
+
+      const ceiling = job.status === 'muxing' ? PACKAGING_CEILING : RENDER_CEILING;
+      displayedPercent = Math.max(displayedPercent, job.percent);
+      if (displayedPercent < ceiling) {
+        displayedPercent = Math.min(ceiling, displayedPercent + Math.max(0.4, (ceiling - displayedPercent) * 0.05));
+      }
+      emit(
+        job.status === 'muxing' ? 'muxing' : job.status === 'preparing' ? 'preparing' : 'rendering',
+        displayedPercent,
+        job.message,
+        {
+          totalParts: expectedFileCount || 1,
+          currentPart: job.currentPart || 1,
+          currentPartLabel: job.currentPartLabel,
+          etaSeconds: job.etaSeconds ?? undefined,
+        }
+      );
+      await sleep(0);
+    }
+  } catch (err) {
+    if (abortSignal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      if (jobId) await cancelRemote(jobId);
+      emit('cancelled', 0, 'تم إلغاء عملية التصدير', { etaSeconds: null });
+      return;
+    }
+    let message = 'تعذر إكمال عملية التصدير. أعد المحاولة.';
+    if (err instanceof Error) {
+      if (err.message === 'REMOTE_CREATE_FAILED' || err.message === 'STATUS_FAILED') {
+        message = 'تعذر الاتصال بمحرك التصدير السحابي. تحقق من الاتصال ثم أعد المحاولة.';
+      } else if (err.message && /[\u0600-\u06FF]/.test(err.message)) {
+        message = err.message;
+      }
+    }
+    emit('error', 0, message, { error: message, etaSeconds: null });
+  }
 }
