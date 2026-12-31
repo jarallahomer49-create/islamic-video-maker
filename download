@@ -1,0 +1,9 @@
+node_modules
+dist
+server.mjs
+api
+.aistudio
+.git
+*.log
+.env
+.env.*

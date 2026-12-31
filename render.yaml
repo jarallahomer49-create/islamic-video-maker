@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: islamic-video-maker
+    runtime: docker
+    healthCheckPath: /api/health
+    plan: free

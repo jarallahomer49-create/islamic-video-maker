@@ -1,0 +1,8 @@
+{
+  "name": "صانع الفيديوهات الإسلامية",
+  "description": "استوديو عربي متكامل لتصميم وتوليد فيديوهات القرآن الكريم والأحاديث النبوية الشريفة تلقائياً بجودة عالية وتزامن دقيق مع التلاوة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
