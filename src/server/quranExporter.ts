@@ -589,57 +589,7 @@ function buildSegmentsForPart(
   }
   return segs;
 }
-  part: ExportPart,
-  verses: QuranVerse[],
-  baseMs: number,
-  totalMs: number
-): Seg[] {
-  const start = Math.max(0, part.startMs);
-  const end = Math.min(totalMs, part.endMs);
-  const segs: Seg[] = [];
-  if (end <= start) return segs;
-
-  const pushClip = (v: QuranVerse, cycleOffset: number) => {
-    const vs = cycleOffset + v.startMs;
-    const ve = cycleOffset + v.endMs;
-    const s = Math.max(vs, start);
-    const e = Math.min(ve, end);
-    const dur = Math.round(e - s);
-    if (dur < 20) return;
-    if (typeof v.surahStartMs !== 'number' || !Number.isFinite(v.surahStartMs)) {
-      throw new ExportRequestError('NO_TIMING', 'تعذر قراءة توقيت الآيات الرسمي.');
-    }
-    segs.push({
-      verse: v,
-      timeMs: s,
-      durMs: dur,
-      audioSurah: v.surahNumber,
-      audioStartMs: Math.round(v.surahStartMs + (s - vs)),
-    });
-  };
-
-  const repeated = end > baseMs + 1;
-  if (!repeated) {
-    for (const v of verses) {
-      if (v.endMs <= start) continue;
-      if (v.startMs >= end) break;
-      pushClip(v, 0);
-    }
-  } else {
-    const firstCycle = Math.floor(start / baseMs);
-    const lastCycle = Math.floor((end - 1) / baseMs);
-    for (let c = firstCycle; c <= lastCycle; c++) {
-      const offset = c * baseMs;
-      for (const v of verses) {
-        if (offset + v.endMs <= start) continue;
-        if (offset + v.startMs >= end) break;
-        pushClip(v, offset);
-      }
-    }
-  }
-  return segs;
-}
-
+  
 function buildBlocks(parts: ExportPart[], verses: QuranVerse[], baseMs: number, totalMs: number): {
   blocks: Block[];
   partBlockIds: number[][];
