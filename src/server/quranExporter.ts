@@ -536,6 +536,69 @@ function buildSegmentsForPart(
   const segs: Seg[] = [];
   if (end <= start) return segs;
 
+  // Sub-slice long verses into <= 5-second visual frames so background transitions
+  // (auto-extend, auto-rotate, full-continuous) work smoothly even on single long ayahs like Ayat al-Kursi.
+  const MAX_VISUAL_SLICE_MS = 5000;
+
+  const pushClip = (v: QuranVerse, cycleOffset: number) => {
+    const vs = cycleOffset + v.startMs;
+    const ve = cycleOffset + v.endMs;
+    const s = Math.max(vs, start);
+    const e = Math.min(ve, end);
+    const totalClipDur = Math.round(e - s);
+    if (totalClipDur < 20) return;
+    if (typeof v.surahStartMs !== 'number' || !Number.isFinite(v.surahStartMs)) {
+      throw new ExportRequestError('NO_TIMING', 'تعذر قراءة توقيت الآيات الرسمي.');
+    }
+
+    let cursor = s;
+    while (cursor < e) {
+      const sliceEnd = Math.min(e, cursor + MAX_VISUAL_SLICE_MS);
+      const sliceDur = Math.round(sliceEnd - cursor);
+      if (sliceDur >= 20) {
+        segs.push({
+          verse: v,
+          timeMs: cursor,
+          durMs: sliceDur,
+          audioSurah: v.surahNumber,
+          audioStartMs: Math.round(v.surahStartMs + (cursor - vs)),
+        });
+      }
+      cursor = sliceEnd;
+    }
+  };
+
+  const repeated = end > baseMs + 1;
+  if (!repeated) {
+    for (const v of verses) {
+      if (v.endMs <= start) continue;
+      if (v.startMs >= end) break;
+      pushClip(v, 0);
+    }
+  } else {
+    const firstCycle = Math.floor(start / baseMs);
+    const lastCycle = Math.floor((end - 1) / baseMs);
+    for (let c = firstCycle; c <= lastCycle; c++) {
+      const offset = c * baseMs;
+      for (const v of verses) {
+        if (offset + v.endMs <= start) continue;
+        if (offset + v.startMs >= end) break;
+        pushClip(v, offset);
+      }
+    }
+  }
+  return segs;
+}
+  part: ExportPart,
+  verses: QuranVerse[],
+  baseMs: number,
+  totalMs: number
+): Seg[] {
+  const start = Math.max(0, part.startMs);
+  const end = Math.min(totalMs, part.endMs);
+  const segs: Seg[] = [];
+  if (end <= start) return segs;
+
   const pushClip = (v: QuranVerse, cycleOffset: number) => {
     const vs = cycleOffset + v.startMs;
     const ve = cycleOffset + v.endMs;
