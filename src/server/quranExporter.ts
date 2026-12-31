@@ -312,7 +312,13 @@ class BackgroundImageStore {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const res = await fetch(url, { signal: controller.signal });
+      const res = await fetch(url, {
+  signal: controller.signal,
+  headers: {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    'Referer': 'https://pixabay.com',
+  },
+});
       if (!res.ok) return null;
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
       if (contentType.includes('json') || contentType.includes('html')) return null;
@@ -667,7 +673,13 @@ async function downloadSurahAudio(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 120000);
     try {
-      const res = await fetch(url, { signal: controller.signal });
+     const res = await fetch(url, {
+  signal: controller.signal,
+  headers: {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+    'Referer': 'https://pixabay.com',
+  },
+});
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const contentType = (res.headers.get('content-type') || '').toLowerCase();
       if (contentType.includes('json') || contentType.includes('html')) throw new Error('Invalid content');
@@ -1030,8 +1042,8 @@ async function runJob(
       durSec.toFixed(3),
       '-i',
       audioPaths.get(block.surahNumber) as string,
-      '-fps_mode',
-      'vfr',
+    '-r',
+'25',
       '-c:v',
       'libx264',
       '-preset',
