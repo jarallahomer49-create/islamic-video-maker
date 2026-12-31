@@ -151,6 +151,9 @@ const MAX_CACHED_SURAH_BYTES = 400 * 1024 * 1024;
 // Trailing short frame on the same image keeps the concat demuxer from dropping the last
 // frame's real duration; output `-t` trims it back to the exact audio length.
 const VFR_TAIL_EPS_SEC = 0.15;
+const VIDEO_BG_FPS = 25;
+// Same slight zoom the live preview applies to video backgrounds
+const VIDEO_BG_ZOOM = 1.01;
 
 let cachedFFmpeg: FFmpeg | null = null;
 let ffmpegLoadPromise: Promise<FFmpeg> | null = null;
@@ -246,6 +249,41 @@ async function canvasToJpegUint8Array(
   );
   if (!blob) return new Uint8Array();
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+async function canvasToPngUint8Array(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) return new Uint8Array();
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+function isRealVideoAsset(asset: MediaAsset | null): asset is MediaAsset {
+  return asset?.type === 'video' && Boolean(asset.url) && !asset.url.startsWith('procedural://');
+}
+
+/** Reads the real clip length, which `-ss` must stay inside when combined with `-stream_loop`. */
+async function probeVideoDurationSec(bytes: Uint8Array): Promise<number> {
+  const url = URL.createObjectURL(makeVideoBlob(bytes));
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  try {
+    return await withTimeout(
+      new Promise<number>((resolve) => {
+        video.onloadedmetadata = () =>
+          resolve(Number.isFinite(video.duration) ? video.duration : 0);
+        video.onerror = () => resolve(0);
+        video.src = url;
+      }),
+      10_000,
+      'Video metadata timeout'
+    );
+  } catch {
+    return 0;
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  }
 }
 
 function toProxyOrLocalUrl(rawUrl: string): string {
@@ -449,6 +487,28 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
   const cachedSurahFiles = new Map<string, string>();
   let cachedSurahBytes = 0;
 
+  // Background MP4s inside the FFmpeg FS, keyed by URL so later slides reuse them
+  const cachedBgVideos = new Map<string, { file: string; durationSec: number }>();
+
+  const loadBackgroundVideo = async (asset: MediaAsset) => {
+    const cached = cachedBgVideos.get(asset.url);
+    if (cached) return cached;
+
+    const bytes = await fetchAudioBytes(
+      asset.url.startsWith('/')
+        ? [asset.url]
+        : [`/api/proxy/media?url=${encodeURIComponent(asset.url)}`, asset.url]
+    );
+    if (!bytes) throw new Error('NO_BG_VIDEO');
+
+    // Probe before writeFile, which transfers the buffer to the FFmpeg worker
+    const durationSec = (await probeVideoDurationSec(bytes)) || asset.durationSec || 0;
+    const entry = { file: `bg_${cachedBgVideos.size}.mp4`, durationSec };
+    await ffmpeg.writeFile(entry.file, bytes);
+    cachedBgVideos.set(asset.url, entry);
+    return entry;
+  };
+
   const releaseCachedSurahs = async (keepUrl?: string) => {
     for (const [url, file] of Array.from(cachedSurahFiles.entries())) {
       if (keepUrl && url === keepUrl) continue;
@@ -630,6 +690,8 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
     const prefix = multipart ? `[${partIndex + 1}/${totalParts}] ${label} — ` : '';
     const cycleMs = verses.length > 0 ? verses[verses.length - 1].endMs : 0;
     const chunkFiles: string[] = [];
+    // Stream-copy concat needs every segment to share frame rate and encoder settings
+    const hasVideoBg = mode === 'hadith' && backgrounds.some((bg) => isRealVideoAsset(bg));
 
     for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
       if (abortSignal.aborted) throw new Error('ABORTED');
@@ -671,11 +733,15 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
 
         const bgInfo = getBackgroundAtTime(segStart, backgrounds, bgLoopMode, totalDuration);
         const bgImg = bgInfo.asset ? imageCache.get(bgInfo.asset.id) || null : null;
+        const videoAsset =
+          mode === 'hadith' && isRealVideoAsset(bgInfo.asset) ? bgInfo.asset : null;
+        const bgVideo = videoAsset ? await loadBackgroundVideo(videoAsset) : null;
 
         renderStudioFrame({
           ctx,
           width,
           height,
+          transparentBackground: Boolean(bgVideo),
           timeMs: segStart + 500,
           localBgSec: bgInfo.localTimeSec,
           mode,
@@ -689,9 +755,11 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
           translationDir,
         });
 
-        const frameBytes = await canvasToJpegUint8Array(canvas);
+        const frameBytes = bgVideo
+          ? await canvasToPngUint8Array(canvas)
+          : await canvasToJpegUint8Array(canvas);
         if (frameBytes.byteLength === 0) throw new Error('FFMPEG_SEGMENT_FAILED');
-        const imgName = `frame_${partIndex}_${cIdx}_${i}.jpg`;
+        const imgName = `frame_${partIndex}_${cIdx}_${i}.${bgVideo ? 'png' : 'jpg'}`;
         const segOut = `seg_${partIndex}_${cIdx}_${i}.mp4`;
         await ffmpeg.writeFile(imgName, frameBytes);
 
@@ -808,22 +876,54 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
           )
         );
 
+        let videoInputArgs = ['-f', 'concat', '-safe', '0', '-i', segListName];
+        let filterArgs: string[] = [];
+        if (hasVideoBg && !bgVideo) {
+          // Image slides beside video slides need an exact constant frame count
+          videoInputArgs = ['-loop', '1', '-framerate', String(VIDEO_BG_FPS), '-i', imgName];
+        }
+        if (bgVideo) {
+          const seekSec =
+            bgVideo.durationSec > 0 ? bgInfo.localTimeSec % bgVideo.durationSec : 0;
+          const scaleW = Math.ceil((width * VIDEO_BG_ZOOM) / 2) * 2;
+          const scaleH = Math.ceil((height * VIDEO_BG_ZOOM) / 2) * 2;
+          videoInputArgs = [
+            '-stream_loop',
+            '-1',
+            '-ss',
+            seekSec.toFixed(3),
+            '-i',
+            bgVideo.file,
+            // Without -loop the single PNG ends at once and shortest=1 would cut the segment
+            '-loop',
+            '1',
+            '-framerate',
+            String(VIDEO_BG_FPS),
+            '-i',
+            imgName,
+          ];
+          filterArgs = [
+            '-filter_complex',
+            `[0:v]fps=${VIDEO_BG_FPS},scale=${scaleW}:${scaleH}:force_original_aspect_ratio=increase:force_divisible_by=2,` +
+              `crop=${width}:${height},setsar=1[bg];[bg][1:v]overlay=0:0:shortest=1[v]`,
+            '-map',
+            '[v]',
+            // Take the narration only, never the clip's own audio track
+            '-map',
+            '2:a:0',
+          ];
+        }
+
         const exitCode = await ffmpeg.exec([
-          '-f',
-          'concat',
-          '-safe',
-          '0',
-          '-i',
-          segListName,
+          ...videoInputArgs,
           ...inputSeekArgs,
           '-i',
           actualAudioFile,
-          '-fps_mode',
-          'vfr',
+          ...filterArgs,
+          ...(hasVideoBg ? ['-r', String(VIDEO_BG_FPS)] : ['-fps_mode', 'vfr']),
           '-c:v',
           'libx264',
-          '-tune',
-          'stillimage',
+          ...(hasVideoBg ? [] : ['-tune', 'stillimage']),
           '-preset',
           'ultrafast',
           '-crf',
@@ -1129,6 +1229,10 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
       fail('تعذر توليد صوت الراوي لهذا الحديث. أعد المحاولة بعد لحظات.');
       return;
     }
+    if (err instanceof Error && err.message === 'NO_BG_VIDEO') {
+      fail('تعذر تحميل فيديو الخلفية. تحقق من الاتصال أو اختر خلفية أخرى ثم أعد المحاولة.');
+      return;
+    }
     if (err instanceof Error && err.message === 'EMPTY_TIMELINE') {
       fail('لا توجد آيات أو أحاديث جاهزة للتصدير. اختر محتوى أولاً.');
       return;
@@ -1159,5 +1263,10 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
   } finally {
     abortSignal.removeEventListener('abort', onAbort);
     cachedSurahFiles.clear();
+    // The FFmpeg instance outlives this export, so free the videos it holds
+    for (const { file } of cachedBgVideos.values()) {
+      await ffmpeg.deleteFile(file).catch(() => {});
+    }
+    cachedBgVideos.clear();
   }
 }
