@@ -61,10 +61,10 @@ const FONT_FILES: Array<[string, string]> = [
 ];
 
 const ALLOWED_BG_HOSTS = new Set([
-  'https://pixabay.com',
+  'cdn.pixabay.com',
   'pixabay.com',
   'vod-progressive.akamaized.net',
-  'https://vimeocdn.com',
+  'i.vimeocdn.com',
 ]);
 const ALLOWED_FONTS = new Set([
   'Amiri Quran',
@@ -371,7 +371,7 @@ return null;
 const vidDir = path.join(workDir, 'bg-videos');
 await fsp.mkdir(vidDir, { recursive: true });
 const safeId = asset.id.replace(/[^a-zA-Z0-9_-]/g, '_');
-const filePath = path.join(vidDir, ${safeId}.mp4);
+const filePath = path.join(vidDir, `${safeId}.mp4`);
 await fsp.writeFile(filePath, Buffer.from(arr));
 this.videoFiles.set(rawUrl, filePath);
 return filePath;
@@ -384,7 +384,7 @@ clearTimeout(timer);
 }
 async get(asset: MediaAsset | null): Promise<CanvasImage | null> {
 if (!asset) return null;
-const key = ${asset.id}|${asset.previewUrl}|${asset.url};
+const key = `${asset.id}|${asset.previewUrl}|${asset.url}`;
 if (this.cache.has(key)) {
 const existing = this.cache.get(key) ?? null;
 this.cache.delete(key);
@@ -481,7 +481,7 @@ return out;
 }
 function sanitizeRequest(raw: unknown): {
 request: NativeQuranExportRequest;
-selection: ReturnType;
+selection: ReturnType<typeof normalizeQuranSelection>;
 repeatMode: QuranRepeatMode;
 repeatCount: number;
 targetMinutes: number;
@@ -652,9 +652,9 @@ return { blocks, partBlockIds };
 / -------------------------------------------------------------------------- */
 interface AbortState {
 aborted: boolean;
-children: Set;
+children: Set<ChildProcess>;
 }
-function runFfmpeg(bin: string, args: string[], abort: AbortState): Promise {
+function runFfmpeg(bin: string, args: string[], abort: AbortState): Promise<void> {
 return new Promise((resolve, reject) => {
 if (abort.aborted) {
 reject(new Error('ABORTED'));
@@ -668,7 +668,7 @@ stderr = (stderr + String(chunk)).slice(-4000);
 });
 child.on('error', (err) => {
 abort.children.delete(child);
-reject(new Error(FFMPEG_SPAWN: ${err.message}));
+reject(new Error(`FFMPEG_SPAWN: ${err.message}`));
 });
 child.on('close', (code) => {
 abort.children.delete(child);
@@ -677,8 +677,8 @@ reject(new Error('ABORTED'));
 } else if (code === 0) {
 resolve();
 } else {
-console.error([ffmpeg] exit ${code}\n${stderr.slice(-1500)});
-reject(new Error(FFMPEG_EXIT_${code}: ${stderr.slice(-600)}));
+console.error(`[ffmpeg] exit ${code}\n${stderr.slice(-1500)}`);
+reject(new Error(`FFMPEG_EXIT_${code}: ${stderr.slice(-600)}`));
 }
 });
 });
@@ -688,10 +688,10 @@ reciterId: string,
 baseUrl: string,
 surahNumber: number,
 cacheRoot: string
-): Promise {
+): Promise<string> {
 const dir = path.join(cacheRoot, 'audio', reciterId);
 await fsp.mkdir(dir, { recursive: true });
-const filePath = path.join(dir, ${String(surahNumber).padStart(3, '0')}.mp3);
+const filePath = path.join(dir, `${String(surahNumber).padStart(3, '0')}.mp3`);
 try {
 const stat = await fsp.stat(filePath);
 if (stat.size > 60_000) return filePath;
@@ -711,12 +711,12 @@ headers: {
 'Referer': 'https://pixabay.com',
 },
 });
-if (!res.ok) throw new Error(HTTP ${res.status});
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
 const contentType = (res.headers.get('content-type') || '').toLowerCase();
 if (contentType.includes('json') || contentType.includes('html')) throw new Error('Invalid content');
 const bytes = new Uint8Array(await res.arrayBuffer());
 if (bytes.byteLength < 60_000) throw new Error('Audio too small');
-const tmp = ${filePath}.${crypto.randomBytes(4).toString('hex')}.part;
+const tmp = `${filePath}.${crypto.randomBytes(4).toString('hex')}.part`;
 await fsp.writeFile(tmp, bytes);
 await fsp.rename(tmp, filePath);
 return filePath;
@@ -728,10 +728,10 @@ clearTimeout(timer);
 }
 throw new ExportRequestError(
 'AUDIO_DOWNLOAD',
-تعذر تنزيل تلاوة سورة رقم ${surahNumber}: ${lastErr instanceof Error ? lastErr.message : 'خطأ'}
+`تعذر تنزيل تلاوة سورة رقم ${surahNumber}: ${lastErr instanceof Error ? lastErr.message : 'خطأ'}`
 );
 }
-async function mapLimit(items: T[], limit: number, fn: (item: T, index: number) => Promise) {
+async function mapLimit<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>): Promise<void> {
 let next = 0;
 const worker = async () => {
 while (next < items.length) {
@@ -742,7 +742,7 @@ await fn(items[i], i);
 };
 await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
 }
-const tick = () => new Promise((resolve) => setImmediate(resolve));
+const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 /* -------------------------------------------------------------------------- /
 /  Jobs                                                                      /
 / -------------------------------------------------------------------------- */
@@ -770,7 +770,7 @@ completedFiles: status.completedFiles.map((f) => ({ ...f })),
 function isActive(rec: JobRecord): boolean {
 return ACTIVE_STATES.has(rec.status.status);
 }
-async function safeRm(target: string): Promise {
+async function safeRm(target: string): Promise<void> {
 try {
 await fsp.rm(target, { recursive: true, force: true });
 } catch {
@@ -786,7 +786,7 @@ if (removeRecord) jobs.delete(rec.id);
 timer.unref?.();
 rec.timers.push(timer);
 }
-async function pruneOldJobs(): Promise {
+async function pruneOldJobs(): Promise<void> {
 const now = Date.now();
 for (const rec of Array.from(jobs.values())) {
 if (!isActive(rec) && now - rec.createdAt > JOB_TTL_MS) {
@@ -832,7 +832,7 @@ return true;
 export async function startQuranExportJob(
 rawBody: unknown,
 options: ExporterOptions
-): Promise {
+): Promise<NativeExportJobStatus> {
 const caps = await getQuranExportCapabilities();
 if (!caps.native) {
 throw new ExportRequestError('NATIVE_UNAVAILABLE', 'محرك التصدير السريع غير متاح على هذا الخادم.');
@@ -849,7 +849,7 @@ const startedAt = Date.now();
 const record: JobRecord = {
 id,
 dir,
-abort: { aborted: false, children: new Set() },
+abort: { aborted: false, children: new Set<ChildProcess>() },
 files: [],
 createdAt: startedAt,
 timers: [],
@@ -916,9 +916,9 @@ return 'تعذر إكمال عملية التصدير. أعد المحاولة.'
 }
 async function runJob(
 record: JobRecord,
-parsed: ReturnType,
+parsed: ReturnType<typeof sanitizeRequest>,
 options: ExporterOptions
-): Promise {
+): Promise<void> {
 const { request, selection, repeatMode, repeatCount, targetMinutes } = parsed;
 const abort = record.abort;
 const startedAt = record.status.startedAt;
@@ -927,7 +927,7 @@ if (!canvasMod) throw new ExportRequestError('NATIVE_UNAVAILABLE', 'محرك ا�
 ensureFonts(canvasMod, options.projectRoot);
 const ffmpeg = ffmpegBin(options);
 const setProgress = (
-patch: Partial,
+patch: Partial<NativeExportJobStatus>,
 percent?: number
 ) => {
 const nextPercent = percent !== undefined ? percent : record.status.percent;
@@ -997,7 +997,7 @@ audioPaths.set(surahNumber, filePath);
 downloaded += 1;
 setProgress(
 {
-message: جاري تجهيز التلاوة (${downloaded}/${uniqueSurahs.length})...,
+message: `جاري تجهيز التلاوة (${downloaded}/${uniqueSurahs.length})...`,
 },
 3 + 3 * (downloaded / Math.max(1, uniqueSurahs.length))
 );
@@ -1013,12 +1013,12 @@ await fsp.mkdir(blocksDir, { recursive: true });
 const backgroundStore = new BackgroundImageStore(canvasMod, options.projectRoot);
 const translationDir = getTranslationDir(request.style.translationLang);
 const encodeConcurrency = Math.max(1, Math.min(MAX_BLOCK_CONCURRENCY, os.cpus().length - 1 || 1));
-const runningEncodes = new Set<Promise>();
+const runningEncodes = new Set<Promise<void>>();
 const blockPaths = new Map<number, string>();
 let framesDone = 0;
 let blocksDone = 0;
 let encodeError: Error | null = null;
-const blockPath = (blockId: number) => path.join(blocksDir, b${blockId}.mp4);
+const blockPath = (blockId: number) => path.join(blocksDir, `b${blockId}.mp4`);
 const launchEncode = (
 block: Block,
 listPath: string,
@@ -1050,7 +1050,7 @@ durSec.toFixed(3),
 '-i',
 audioPaths.get(block.surahNumber) as string,
 '-filter_complex',
-[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},fps=25,format=yuv420p[bg];[1:v]fps=25,format=rgba[fg];[bg][fg]overlay=0:0:shortest=1[v],
+`[0:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},fps=25,format=yuv420p[bg];[1:v]fps=25,format=rgba[fg];[bg][fg]overlay=0:0:shortest=1[v]`,
 '-map',
 '[v]',
 '-map',
@@ -1132,7 +1132,7 @@ setProgress(
 {
 blocksDone,
 blocksTotal: blocks.length,
-message: جاري ترميز المقاطع (${blocksDone}/${blocks.length})...,
+message: `جاري ترميز المقاطع (${blocksDone}/${blocks.length})...`,
 },
 Math.min(88, 8 + 78 * (framesDone / Math.max(1, framesTotal)) + 6 * (blocksDone / blocks.length))
 );
@@ -1200,7 +1200,7 @@ reciterName: request.reciterName,
 translationDir,
 });
 const png = canvas.toBuffer('image/png');
-const framePath = path.join(framesDir, b${block.id}_${fi}.png);
+const framePath = path.join(framesDir, `b${block.id}_${fi}.png`);
 await fsp.writeFile(framePath, png);
 framePaths.push(framePath);
 lastFramePath = framePath;
@@ -1223,7 +1223,7 @@ reciterName: request.reciterName,
 translationDir,
 });
 const jpg = canvas.toBuffer('image/jpeg', JPEG_QUALITY);
-const framePath = path.join(framesDir, b${block.id}_${fi}.jpg);
+const framePath = path.join(framesDir, `b${block.id}_${fi}.jpg`);
 await fsp.writeFile(framePath, jpg);
 framePaths.push(framePath);
 lastFramePath = framePath;
@@ -1232,7 +1232,7 @@ let frameDurSec = seg.durMs / 1000;
 if (fi === block.segs.length - 1) {
 frameDurSec = Math.max(0.04, frameDurSec - VFR_TAIL_EPS_SEC);
 }
-listLines.push(file '${path.basename(lastFramePath)}', duration ${frameDurSec.toFixed(3)});
+listLines.push(`file '${path.basename(lastFramePath)}'\nduration ${frameDurSec.toFixed(3)}`);
 framesDone += 1;
 if (fi % 3 === 2 || fi === block.segs.length - 1) {
 setProgress(
@@ -1242,7 +1242,7 @@ framesDone,
 framesTotal,
 currentPart: fileIndex + 1,
 currentPartLabel: fileLabel,
-message: [${fileIndex + 1}/${totalFiles}] ${fileLabel} — جاري توليد الصور (${framesDone}/${framesTotal})...,
+message: `[${fileIndex + 1}/${totalFiles}] ${fileLabel} — جاري توليد الصور (${framesDone}/${framesTotal})...`,
 },
 Math.min(86, 6 + 80 * (framesDone / Math.max(1, framesTotal)))
 );
@@ -1251,11 +1251,10 @@ await tick();
 }
 if (lastFramePath) {
 listLines.push(
-file '${path.basename(lastFramePath)}',
-duration ${VFR_TAIL_EPS_SEC.toFixed(3)}
+`file '${path.basename(lastFramePath)}'\nduration ${VFR_TAIL_EPS_SEC.toFixed(3)}`
 );
 }
-const listPath = path.join(framesDir, b${block.id}.txt);
+const listPath = path.join(framesDir, `b${block.id}.txt`);
 await fsp.writeFile(listPath, new TextEncoder().encode(listLines.join('\n')), 'utf8');
 launchEncode(block, listPath, framePaths, blockVideoPath, blockVideoSeek);
 await tick();
@@ -1273,13 +1272,13 @@ if (abort.aborted) throw new Error('ABORTED');
 const group = groups[gi];
 const orderedBlockIds = group.parts.flatMap((p) => partBlockIds[p.index] || []);
 if (orderedBlockIds.length === 0) throw new Error('EMPTY_TIMELINE');
-const outPath = path.join(outDir, file_${gi}.mp4);
+const outPath = path.join(outDir, `file_${gi}.mp4`);
 if (orderedBlockIds.length === 1) {
 await fsp.rename(blockPaths.get(orderedBlockIds[0]) as string, outPath);
 } else {
-const listPath = path.join(outDir, list_${gi}.txt);
+const listPath = path.join(outDir, `list_${gi}.txt`);
 const lines = orderedBlockIds
-.map((bid) => file '${(blockPaths.get(bid) as string).replace(/'/g, "'\\''")}')
+.map((bid) => `file '${(blockPaths.get(bid) as string).replace(/'/g, "'\\''")}'`)
 .join('\n');
 await fsp.writeFile(listPath, new TextEncoder().encode(lines), 'utf8');
 await runFfmpeg(
@@ -1312,7 +1311,7 @@ filename: group.filename,
 label: group.label,
 durationMs: group.durationMs,
 sizeBytes: stat.size,
-downloadUrl: /api/export/quran/${record.id}/file/${gi},
+downloadUrl: `/api/export/quran/${record.id}/file/${gi}`,
 };
 record.files.push({ info, filePath: outPath });
 record.status.completedFiles.push({ ...info });
@@ -1323,7 +1322,7 @@ currentPart: gi + 1,
 currentPartLabel: group.label,
 message:
 groups.length > 1
-? جاري تجهيز الملفات النهائية (${gi + 1}/${groups.length}) — ${group.label}
+? `جاري تجهيز الملفات النهائية (${gi + 1}/${groups.length}) — ${group.label}`
 : 'جاري تجهيز الملف النهائي...',
 },
 90 + 9 * ((gi + 1) / groups.length)
@@ -1334,7 +1333,7 @@ await safeRm(blocksDir);
 const savedCount = record.files.length;
 const doneMessage =
 savedCount > 1
-? اكتمل التصدير: ${savedCount} ملف MP4 جاهز للتحميل.
+? `اكتمل التصدير: ${savedCount} ملف MP4 جاهز للتحميل.`
 : 'اكتمل إنشاء الفيديو بنجاح! جاهز للتحميل بصيغة MP4.';
 record.status = {
 ...record.status,
