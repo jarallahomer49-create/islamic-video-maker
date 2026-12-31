@@ -1,0 +1,80 @@
+name: Render Quran Video
+
+# Long exports (full Mushaf / long surahs) are rendered here, in the background, on a free
+# ubuntu-latest runner with native FFmpeg — so the website stays light on Vercel and on the
+# visitor's phone. Triggered by the Vercel API via the GitHub workflow_dispatch endpoint.
+#
+# Required repository secrets:
+#   PIXABAY_API_KEY  (optional) — only if the background pool needs a live Pixabay fetch.
+# The release upload uses the automatic GITHUB_TOKEN (or an optional GH_TOKEN secret).
+on:
+  workflow_dispatch:
+    inputs:
+      jobId:
+        description: 'Unique export job id'
+        required: true
+        type: string
+      request:
+        description: 'JSON export request forwarded by the API'
+        required: true
+        type: string
+
+# The run title is the lookup key the API uses to follow this specific job's progress.
+run-name: quran-${{ inputs.jobId }}
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Render video
+        env:
+          JOB_ID: ${{ inputs.jobId }}
+          REQUEST: ${{ inputs.request }}
+          GH_REPO: ${{ github.repository }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          RENDER_OUT_DIR: ${{ runner.temp }}/quran-render
+        run: npx tsx scripts/render-quran-action.ts
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "render-${{ inputs.jobId }}" \
+            --repo "${{ github.repository }}" \
+            --title "Quran render ${{ inputs.jobId }}" \
+            --notes "Auto-generated video export. This release is deleted automatically after 24 hours." \
+            --latest=false
+
+      - name: Upload video files
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "render-${{ inputs.jobId }}" \
+            --repo "${{ github.repository }}" \
+            --clobber \
+            "${{ runner.temp }}/quran-render"/*.mp4
+
+      - name: Upload manifest
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "render-${{ inputs.jobId }}" \
+            --repo "${{ github.repository }}" \
+            --clobber \
+            "${{ runner.temp }}/quran-render/manifest.json"
