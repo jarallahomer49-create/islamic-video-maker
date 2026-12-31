@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #08110d;
+    --bg-surface: #0f1b16;
+    --bg-elevated: #14241d;
+    --border-subtle: #1d3028;
+    --accent-emerald: #17785d;
+    --accent-gold: #d4af37;
+    --text-primary: #f4f1ea;
+    --text-muted: #9ba8a1;
+  }
+
+  html {
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+    background-color: #08110d;
+    color: #f4f1ea;
+  }
+
+  /* Clean dark emerald scrollbars matching studio panels */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0a1410;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #233b31;
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2f5143;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(-1.5%, -1%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+.animate-ken-burns {
+  animation: kenBurnsSlow 28s ease-in-out infinite;
+}
