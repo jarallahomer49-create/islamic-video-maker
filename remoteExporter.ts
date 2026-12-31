@@ -1,4 +1,4 @@
-import type { ExportPartSummary, ExportProgressState } from '../types/studio';
+import type { ExportPartSummary, ExportProgressState, MediaAsset } from '../types/studio';
 import type { NativeExportJobStatus, NativeQuranExportRequest } from '../types/export';
 import { calculateEtaSeconds } from './exportPlanner';
 
@@ -11,8 +11,6 @@ export interface RemoteExportRunOptions {
 }
 
 const POLL_INTERVAL_MS = 5000;
-// Upper bound for the interpolated percent while each long stage is still running, so the bar
-// keeps moving between GitHub's coarse step updates without ever claiming the job is finished.
 const RENDER_CEILING = 88;
 const PACKAGING_CEILING = 98;
 
@@ -33,11 +31,38 @@ async function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/**
- * Runs a long Quran export on a background GitHub Actions runner (via the Vercel API) instead of
- * on the visitor's device. Polls the API for progress and, once the workflow finishes, exposes the
- * direct download link(s) for the published GitHub Release assets.
- */
+function buildCompactRemoteRequest(request: NativeQuranExportRequest): NativeQuranExportRequest {
+  const compactBackgrounds: MediaAsset[] = (request.backgrounds || [])
+    .filter((bg) => {
+      const u = bg.previewUrl || bg.url || '';
+      return u && !u.startsWith('data:');
+    })
+    .slice(0, 60)
+    .map((bg) => ({
+      ...bg,
+      title: '',
+      previewUrl: bg.previewUrl && !bg.previewUrl.startsWith('data:') ? bg.previewUrl : bg.url,
+    }));
+
+  const safeSelection = request.selection
+    ? {
+        ...request.selection,
+        queue: (request.selection.queue || []).slice(0, 114),
+      }
+    : request.selection;
+
+  return {
+    quality: request.quality,
+    layout: request.layout,
+    style: request.style,
+    reciterId: request.reciterId,
+    reciterName: request.reciterName,
+    selection: safeSelection,
+    backgrounds: compactBackgrounds,
+    bgLoopMode: request.bgLoopMode,
+  };
+}
+
 export async function runRemoteQuranExport(options: RemoteExportRunOptions): Promise<void> {
   const { request, expectedFileCount, isArabicUi, abortSignal, onProgress } = options;
   const startedAt = Date.now();
@@ -51,18 +76,23 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
     message: string,
     extra: Partial<ExportProgressState> = {}
   ) => {
+    const rawEta = extra.etaSeconds !== undefined
+      ? extra.etaSeconds
+      : calculateEtaSeconds(percent, Date.now() - startedAt);
+    const safeEta = typeof rawEta === 'number' && Number.isFinite(rawEta) ? rawEta : null;
+
     onProgress({
       status,
       percent: Math.max(0, Math.min(100, Math.round(percent))),
       currentChunk: 0,
       totalChunks: 1,
-      etaSeconds: calculateEtaSeconds(percent, Date.now() - startedAt),
       message,
       totalParts: expectedFileCount || 1,
       currentPart: 1,
       completedParts: completedParts.map((p) => ({ ...p })),
       savedToFolder: null,
       ...extra,
+      etaSeconds: safeEta,
     });
   };
 
@@ -81,10 +111,12 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
       isArabicUi ? 'جاري إنشاء مهمة التصدير السحابية...' : 'Creating cloud export job...'
     );
 
+    const compactRequest = buildCompactRemoteRequest(request);
+
     const createRes = await fetch('/api/export/remote', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      body: JSON.stringify(compactRequest),
       signal: abortSignal,
     });
     if (!createRes.ok) {
@@ -156,8 +188,6 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
         return;
       }
 
-      // Server reports coarse stage boundaries; interpolate the bar between them so it keeps
-      // moving during the long render step (the server value always wins when it is higher).
       const ceiling = job.status === 'muxing' ? PACKAGING_CEILING : RENDER_CEILING;
       displayedPercent = Math.max(displayedPercent, job.percent);
       if (displayedPercent < ceiling) {
@@ -193,3 +223,4 @@ export async function runRemoteQuranExport(options: RemoteExportRunOptions): Pro
     emit('error', 0, message, { error: message, etaSeconds: null });
   }
 }
+
