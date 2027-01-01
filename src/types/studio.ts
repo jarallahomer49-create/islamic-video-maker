@@ -56,6 +56,7 @@ export interface QuranVerse {
   surahName: string;
   juz?: number;
   hizb?: number;
+  numberOfAyahs?: number;
   text: string;
   translation?: string;
   audioUrl: string; // direct playable URL (either continuous surah or ayah fallback)

@@ -1,18 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import type { StudioOverlaySetting, VideoStyleSettings } from '../types/studio';
+import type { StudioMode, StudioOverlaySetting, VideoStyleSettings } from '../types/studio';
 import {
   createDefaultStudioOverlaySetting,
+  getStudioOverlaysForMode,
   OVERLAY_COLOR_PRESETS,
   OVERLAY_POSITIONS,
-  STUDIO_OVERLAYS,
 } from '../utils/studioOverlays';
 
 interface StudioOverlaysPanelProps {
+  mode: StudioMode;
   style: VideoStyleSettings;
   onChange: (patch: Partial<VideoStyleSettings>) => void;
 }
 
-const categories = ['الكل', ...new Set(STUDIO_OVERLAYS.map((item) => item.category))];
 const platformOptions = [
   { id: 'youtube', label: 'يوتيوب' },
   { id: 'tiktok', label: 'تيك توك' },
@@ -21,14 +21,23 @@ const platformOptions = [
   { id: 'none', label: 'بدون' },
 ] as const;
 
-export const StudioOverlaysPanel: React.FC<StudioOverlaysPanelProps> = ({ style, onChange }) => {
+export const StudioOverlaysPanel: React.FC<StudioOverlaysPanelProps> = ({ mode, style, onChange }) => {
   const [activeCategory, setActiveCategory] = useState('الكل');
+  const [activeView, setActiveView] = useState<'library' | 'customize'>('library');
   const [imageError, setImageError] = useState('');
+  const availableOverlays = useMemo(() => getStudioOverlaysForMode(mode), [mode]);
+  const categories = useMemo(
+    () => ['الكل', ...new Set(availableOverlays.map((item) => item.category))],
+    [availableOverlays]
+  );
   const overlays = style.overlays || [];
   const selectedIds = useMemo(() => new Set(overlays.map((item) => item.id)), [overlays]);
   const visibleOverlays = activeCategory === 'الكل'
-    ? STUDIO_OVERLAYS
-    : STUDIO_OVERLAYS.filter((item) => item.category === activeCategory);
+    ? availableOverlays
+    : availableOverlays.filter((item) => item.category === activeCategory);
+  const selectedOverlays = overlays.filter((setting) =>
+    availableOverlays.some((item) => item.id === setting.id)
+  );
 
   const updateOverlays = (next: StudioOverlaySetting[]) => onChange({ overlays: next });
   const toggleOverlay = (id: string) => {
@@ -37,6 +46,7 @@ export const StudioOverlaysPanel: React.FC<StudioOverlaysPanelProps> = ({ style,
       ? overlays.filter((item) => item.id !== id)
       : [...overlays, createDefaultStudioOverlaySetting(id)]);
   };
+  const clearOverlays = () => updateOverlays([]);
   const updateSetting = (id: string, patch: Partial<StudioOverlaySetting>) => {
     updateOverlays(overlays.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
@@ -73,64 +83,102 @@ export const StudioOverlaysPanel: React.FC<StudioOverlaysPanelProps> = ({ style,
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {categories.map((category) => (
+      <div className="flex items-center gap-2">
+        <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl border border-[#1D3028] bg-[#08110D] p-1">
           <button
-            key={category}
             type="button"
-            onClick={() => setActiveCategory(category)}
-            className={`min-h-8 rounded-full border px-3 text-[11px] font-bold transition-colors ${
-              activeCategory === category
-                ? 'border-[#1E8A6B] bg-[#14352B] text-[#E6F7F0]'
-                : 'border-[#1D3028] bg-[#0B1511] text-[#9BA8A1] hover:text-[#F4F1EA]'
+            aria-pressed={activeView === 'library'}
+            onClick={() => setActiveView('library')}
+            className={`min-h-9 rounded-lg px-2 text-xs font-bold ${
+              activeView === 'library' ? 'bg-[#17785D] text-white' : 'text-[#9BA8A1]'
             }`}
           >
-            {category}
+            مكتبة الإضافات
           </button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {visibleOverlays.map((item) => {
-          const selected = selectedIds.has(item.id);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => toggleOverlay(item.id)}
-              className={`min-h-[76px] rounded-xl border p-3 text-start transition-colors ${
-                selected
-                  ? 'border-[#1E8A6B] bg-[#14352B] text-[#F4F1EA]'
-                  : 'border-[#1D3028] bg-[#0B1511] text-[#C4CEC8] hover:border-[#315442]'
-              }`}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold">{item.title}</span>
-                {selected && <span className="h-2 w-2 shrink-0 rounded-full bg-[#66D1B0]" />}
-              </span>
-              <span className="mt-1 block text-[10px] leading-relaxed text-[#9BA8A1]">{item.description}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <section className="space-y-3 border-t border-[#1D3028] pt-4">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#F4F1EA]">تخصيص الإضافات المختارة</h3>
-          <span className="rounded-full bg-[#14352B] px-2 py-1 text-[10px] font-bold text-[#66D1B0]">
-            {overlays.length} / 50
-          </span>
+          <button
+            type="button"
+            aria-pressed={activeView === 'customize'}
+            onClick={() => setActiveView('customize')}
+            className={`min-h-9 rounded-lg px-2 text-xs font-bold ${
+              activeView === 'customize' ? 'bg-[#17785D] text-white' : 'text-[#9BA8A1]'
+            }`}
+          >
+            تخصيص المختارة ({selectedOverlays.length})
+          </button>
         </div>
+        <button
+          type="button"
+          onClick={clearOverlays}
+          disabled={overlays.length === 0}
+          className="min-h-10 shrink-0 rounded-lg border border-[#633A35] px-2 text-[10px] font-bold text-[#F28B82] hover:bg-[#351E1B] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          إلغاء تحديد الكل
+        </button>
+      </div>
 
-        {overlays.length === 0 ? (
+      {activeView === 'library' && (
+        <>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setActiveCategory(category)}
+                className={`min-h-8 rounded-full border px-3 text-[11px] font-bold transition-colors ${
+                  activeCategory === category
+                    ? 'border-[#1E8A6B] bg-[#14352B] text-[#E6F7F0]'
+                    : 'border-[#1D3028] bg-[#0B1511] text-[#9BA8A1] hover:text-[#F4F1EA]'
+                }`}
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {visibleOverlays.map((item) => {
+              const selected = selectedIds.has(item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleOverlay(item.id)}
+                  className={`min-h-[76px] rounded-xl border p-3 text-start transition-colors ${
+                    selected
+                      ? 'border-[#1E8A6B] bg-[#14352B] text-[#F4F1EA]'
+                      : 'border-[#1D3028] bg-[#0B1511] text-[#C4CEC8] hover:border-[#315442]'
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">{item.title}</span>
+                    {selected && <span className="h-2 w-2 shrink-0 rounded-full bg-[#66D1B0]" />}
+                  </span>
+                  <span className="mt-1 block text-[10px] leading-relaxed text-[#9BA8A1]">{item.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {activeView === 'customize' && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#F4F1EA]">تخصيص الإضافات المختارة</h3>
+            <span className="rounded-full bg-[#14352B] px-2 py-1 text-[10px] font-bold text-[#66D1B0]">
+              {selectedOverlays.length} مختارة
+            </span>
+          </div>
+
+        {selectedOverlays.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[#315442] p-4 text-center text-xs text-[#9BA8A1]">
             لم تختر أي إضافة بعد.
           </p>
         ) : (
           <div className="space-y-3">
-            {overlays.map((setting) => {
-              const item = STUDIO_OVERLAYS.find((overlay) => overlay.id === setting.id);
+            {selectedOverlays.map((setting) => {
+              const item = availableOverlays.find((overlay) => overlay.id === setting.id);
               if (!item) return null;
               return (
                 <div key={item.id} className="space-y-3 rounded-xl border border-[#1D3028] bg-[#0B1511] p-3">
@@ -271,7 +319,8 @@ export const StudioOverlaysPanel: React.FC<StudioOverlaysPanelProps> = ({ style,
             })}
           </div>
         )}
-      </section>
+        </section>
+      )}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import type { StudioOverlaySetting, StudioOverlayPosition } from '../types/studio';
+import type { StudioMode, StudioOverlayPosition, StudioOverlaySetting } from '../types/studio';
 
 export type StudioOverlayKind =
   | 'audio'
@@ -12,7 +12,6 @@ export type StudioOverlayKind =
   | 'frame'
   | 'effect'
   | 'intro'
-  | 'divider'
   | 'counter'
   | 'dhikr'
   | 'source'
@@ -21,23 +20,15 @@ export type StudioOverlayKind =
   | 'grade'
   | 'dua'
   | 'highlight'
-  | 'ayah-dots'
   | 'tasbih'
   | 'lantern'
   | 'crescent'
   | 'geometry'
   | 'floral'
   | 'arabesque'
-  | 'side-ornament'
-  | 'corner-stars'
-  | 'vertical-divider'
-  | 'double-frame'
   | 'gradient'
   | 'lower-third'
-  | 'reciter-tag'
-  | 'reading-progress'
-  | 'verse-seal'
-  | 'calligraphy-sparks';
+  | 'verse-seal';
 
 export interface StudioOverlayDefinition {
   id: string;
@@ -51,6 +42,7 @@ export interface StudioOverlayDefinition {
   textEditable?: boolean;
   imageUpload?: boolean;
   platformPicker?: boolean;
+  modes?: StudioMode[];
 }
 
 const definition = (
@@ -60,7 +52,7 @@ const definition = (
   category: string,
   kind: StudioOverlayKind,
   defaultPosition: StudioOverlayPosition = 'bottom',
-  options: Partial<Pick<StudioOverlayDefinition, 'variant' | 'defaultText' | 'textEditable' | 'imageUpload' | 'platformPicker'>> = {}
+  options: Partial<Pick<StudioOverlayDefinition, 'variant' | 'defaultText' | 'textEditable' | 'imageUpload' | 'platformPicker' | 'modes'>> = {}
 ): StudioOverlayDefinition => ({
   id,
   title,
@@ -77,7 +69,7 @@ export const STUDIO_OVERLAYS: StudioOverlayDefinition[] = [
   definition('smooth-audio-line', 'خط صوتي انسيابي', 'خط موجي أنيق بعرض الشاشة.', 'صوت', 'audio', 'bottom', { variant: 2 }),
   definition('mirrored-audio-bars', 'أشرطة صوتية متناظرة', 'أشرطة متقابلة بتوازن بصري.', 'صوت', 'audio', 'bottom', { variant: 3 }),
   definition('glowing-audio-strip', 'شريط الإضاءة النبضي', 'وهج سفلي يتنفس مع زمن التلاوة.', 'صوت', 'audio', 'bottom', { variant: 4 }),
-  definition('sheikh-card', 'بطاقة صورة الشيخ', 'صورة اختيارية مع اسم القارئ أو الشيخ.', 'معلومات', 'sheikh', 'bottom-left', { defaultText: 'القارئ', textEditable: true, imageUpload: true }),
+  definition('sheikh-card', 'بطاقة صورة الشيخ', 'صورة اختيارية مع اسم القارئ أو الشيخ.', 'معلومات', 'sheikh', 'bottom-left', { textEditable: true, imageUpload: true }),
   definition('surah-glass', 'شارة السورة · زجاجية', 'زجاج شفاف لاسم السورة ورقم الآية.', 'معلومات', 'surah', 'top', { variant: 0 }),
   definition('surah-ottoman', 'شارة السورة · عثمانية', 'إطار ذهبي مستوحى من الزخرفة العثمانية.', 'معلومات', 'surah', 'top', { variant: 1 }),
   definition('surah-modern', 'شارة السورة · عصرية', 'بطاقة داكنة مختصرة وأنيقة.', 'معلومات', 'surah', 'top', { variant: 2 }),
@@ -95,34 +87,41 @@ export const STUDIO_OVERLAYS: StudioOverlayDefinition[] = [
   definition('soft-light-rays', 'أشعة نور علوية', 'أشعة خافتة تنساب من أعلى المشهد.', 'تقدم وإطارات', 'effect', 'center', { variant: 1 }),
   definition('night-stars', 'نجوم ليلية متلألئة', 'نقاط ضوء هادئة في الخلفية.', 'تقدم وإطارات', 'effect', 'center', { variant: 2 }),
   definition('text-halo', 'توهج خلف النص', 'هالة ضوئية ناعمة في مركز القراءة.', 'تقدم وإطارات', 'effect', 'center', { variant: 3 }),
-  definition('prayer-intro', 'بطاقة افتتاحية قرآنية', 'افتتاحية موجزة بعبارة بسم الله.', 'قرآن وحديث', 'intro', 'top'),
-  definition('ayah-divider', 'فاصل الآيات', 'زخرفة بسيطة تفصل الآيات بصرياً.', 'قرآن وحديث', 'divider', 'bottom'),
-  definition('remaining-ayah-counter', 'عداد الآيات المتبقية', 'يعرض رقم الآية من إجمالي آيات السورة.', 'قرآن وحديث', 'counter', 'top-right'),
+  definition('prayer-intro', 'بطاقة افتتاحية قرآنية', 'افتتاحية موجزة بعبارة بسم الله.', 'قرآن وحديث', 'intro', 'top', { modes: ['quran'] }),
+  definition('remaining-ayah-counter', 'عداد الآيات المتبقية', 'يعرض رقم الآية من إجمالي آيات السورة.', 'قرآن وحديث', 'counter', 'top-right', { modes: ['quran'] }),
   definition('dhikr-card', 'بطاقة ذكر', 'مساحة أنيقة لذكر قصير قابل للتعديل.', 'قرآن وحديث', 'dhikr', 'bottom', { defaultText: 'سُبْحَانَ اللهِ وَبِحَمْدِهِ' }),
-  definition('hadith-source-card', 'مصدر الحديث', 'اسم الكتاب ورقم الحديث بخط واضح.', 'قرآن وحديث', 'source', 'top-left'),
-  definition('juz-hizb-badge', 'شارة الجزء والحزب', 'معلومة الجزء والحزب بأسلوب مختصر.', 'قرآن وحديث', 'juz', 'top-left'),
-  definition('sajdah-marker', 'علامة آية السجدة', 'تنبيه زخرفي لطيف عند آية السجدة.', 'قرآن وحديث', 'sajdah', 'top'),
-  definition('hadith-grade-badge', 'شارة درجة الحديث', 'شارة لدرجة الحديث ومصدره.', 'قرآن وحديث', 'grade', 'top-right'),
+  definition('hadith-source-card', 'مصدر الحديث', 'اسم الكتاب ورقم الحديث بخط واضح.', 'قرآن وحديث', 'source', 'top-left', { modes: ['hadith'] }),
+  definition('juz-hizb-badge', 'شارة الجزء والحزب', 'معلومة الجزء والحزب بأسلوب مختصر.', 'قرآن وحديث', 'juz', 'top-left', { modes: ['quran'] }),
+  definition('sajdah-marker', 'علامة آية السجدة', 'تنبيه زخرفي لطيف عند آية السجدة.', 'قرآن وحديث', 'sajdah', 'top', { modes: ['quran'] }),
+  definition('hadith-grade-badge', 'شارة درجة الحديث', 'شارة لدرجة الحديث ومصدره.', 'قرآن وحديث', 'grade', 'top-right', { modes: ['hadith'] }),
   definition('dua-panel', 'لوحة دعاء', 'لوحة دعائية شفافة قابلة للتخصيص.', 'قرآن وحديث', 'dua', 'bottom', { defaultText: 'اللهم اجعل القرآن ربيع قلوبنا' }),
   definition('verse-highlight', 'إضاءة موضع الآية', 'وميض رقيق حول موضع نص الآية.', 'قرآن وحديث', 'highlight', 'center'),
-  definition('ayah-dot-separator', 'فواصل زخرفية للآيات', 'نقاط ذهبية صغيرة عند الانتقال بين الآيات.', 'قرآن وحديث', 'ayah-dots', 'bottom'),
   definition('tasbih-counter', 'عداد التسبيح', 'عداد ثابت قابل للقراءة دون تشتيت.', 'قرآن وحديث', 'tasbih', 'top-right'),
   definition('ramadan-lantern', 'وهج الفانوس', 'وهج رمضاني ناعم على طرف الشاشة.', 'زخارف', 'lantern', 'top-right'),
   definition('crescent-accent', 'هلال زخرفي', 'هلال ذهبي صغير في زاوية الصورة.', 'زخارف', 'crescent', 'top-left'),
   definition('geometric-pattern', 'نسيج هندسي إسلامي', 'نمط هندسي خافت على الحواف.', 'زخارف', 'geometry', 'center'),
   definition('floral-corners', 'زخارف نباتية للأركان', 'لمسات نباتية متناظرة في الزوايا.', 'زخارف', 'floral', 'center'),
   definition('arabesque-band', 'شريط أرابيسك', 'شريط زخرفي رفيع أعلى أو أسفل الشاشة.', 'زخارف', 'arabesque', 'bottom'),
-  definition('side-ornaments', 'زخرفة جانبية', 'خطوط وزخارف جانبية غير متداخلة مع النص.', 'زخارف', 'side-ornament', 'center'),
-  definition('corner-stars', 'نجوم الزوايا', 'نجوم صغيرة ثابتة في أركان المشهد.', 'زخارف', 'corner-stars', 'center'),
-  definition('vertical-divider', 'فاصل رأسي مزخرف', 'خط زخرفي رفيع على جانب الصورة.', 'زخارف', 'vertical-divider', 'top-left'),
-  definition('inner-double-frame', 'إطار داخلي ناعم', 'إطار مزدوج داخلي بمسافة سينمائية.', 'زخارف', 'double-frame', 'center'),
   definition('soft-gradient-wash', 'غلالة لونية شفافة', 'تدرج ناعم يدعم وضوح النص.', 'زخارف', 'gradient', 'bottom'),
   definition('reciter-lower-third', 'شريط اسم القارئ', 'شريط سفلي لاسم القارئ أو الراوي.', 'معلومات', 'lower-third', 'bottom-left'),
-  definition('reciter-tag', 'وسم التلاوة', 'وسم صغير يعرّف بنمط المحتوى.', 'معلومات', 'reciter-tag', 'top-left'),
-  definition('reading-progress', 'مؤشر القراءة', 'مؤشر تقدم خطي أدق للمقطع.', 'تقدم وإطارات', 'reading-progress', 'top'),
-  definition('verse-number-seal', 'ختم رقم الآية', 'رقم الآية داخل ختم زخرفي بسيط.', 'قرآن وحديث', 'verse-seal', 'bottom'),
-  definition('calligraphy-sparks', 'لمعات الخط العربي', 'لمعات صغيرة حول مساحة النص.', 'زخارف', 'calligraphy-sparks', 'center'),
+  definition('verse-number-seal', 'ختم رقم الآية', 'رقم الآية داخل ختم زخرفي بسيط.', 'قرآن وحديث', 'verse-seal', 'bottom', { modes: ['quran'] }),
 ];
+
+export function getStudioOverlaysForMode(mode: StudioMode): StudioOverlayDefinition[] {
+  return STUDIO_OVERLAYS.filter((overlay) => !overlay.modes || overlay.modes.includes(mode));
+}
+
+export function overlaySuppressesLegacyMetadata(id: string, mode: StudioMode): boolean {
+  const item = STUDIO_OVERLAYS.find((overlay) => overlay.id === id);
+  if (!item || (item.modes && !item.modes.includes(mode))) return false;
+  return id.startsWith('surah-') || [
+    'sheikh-card',
+    'recitation-info',
+    'reciter-lower-third',
+    'hadith-source-card',
+    'hadith-grade-badge',
+  ].includes(id);
+}
 
 export const OVERLAY_COLOR_PRESETS = ['#E7C873', '#66D1B0', '#F4F1EA', '#80B9FF', '#DFA8FF', '#F28B82'];
 export const OVERLAY_POSITIONS: Array<{ id: StudioOverlayPosition; label: string }> = [
@@ -163,7 +162,8 @@ const roundedRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: num
 function getPoint(position: StudioOverlayPosition, width: number, height: number, margin: number) {
   const x = position.endsWith('left') ? margin : position.endsWith('right') ? width - margin : width / 2;
   const y = position.startsWith('top') ? margin : position.startsWith('bottom') ? height - margin : height / 2;
-  return { x, y, align: x < width * 0.35 ? 'left' : x > width * 0.65 ? 'right' : 'center' } as const;
+  const align: 'left' | 'right' | 'center' = x < width * 0.35 ? 'left' : x > width * 0.65 ? 'right' : 'center';
+  return { x, y, align };
 }
 
 function makeBrowserImage(data: string): HTMLImageElement | null {
@@ -179,6 +179,58 @@ function makeBrowserImage(data: string): HTMLImageElement | null {
 
 const browserImageCache = new Map<string, HTMLImageElement>();
 
+function drawSheikhAvatar(
+  ctx: CanvasRenderingContext2D,
+  image: CanvasImageSource | null,
+  x: number,
+  y: number,
+  size: number,
+  color: string
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.clip();
+  if (image) {
+    const source = image as CanvasImageSource & {
+      naturalWidth?: number;
+      naturalHeight?: number;
+      videoWidth?: number;
+      videoHeight?: number;
+      width?: number;
+      height?: number;
+    };
+    const sourceWidth = source.naturalWidth || source.videoWidth || source.width || size;
+    const sourceHeight = source.naturalHeight || source.videoHeight || source.height || size;
+    const cropSize = Math.min(sourceWidth, sourceHeight);
+    const sx = (sourceWidth - cropSize) / 2;
+    const sy = (sourceHeight - cropSize) / 2;
+    ctx.drawImage(image, sx, sy, cropSize, cropSize, x, y, size, size);
+  } else {
+    const background = ctx.createLinearGradient(x, y, x + size, y + size);
+    background.addColorStop(0, '#1C5B47');
+    background.addColorStop(1, '#0B2119');
+    ctx.fillStyle = background;
+    ctx.fillRect(x, y, size, size);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = size * 0.025;
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size / 2, size * 0.43, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#E9D6AE';
+    ctx.beginPath();
+    ctx.arc(x + size / 2, y + size * 0.37, size * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#D3C19A';
+    ctx.beginPath();
+    ctx.moveTo(x + size * 0.24, y + size * 0.88);
+    ctx.bezierCurveTo(x + size * 0.27, y + size * 0.64, x + size * 0.73, y + size * 0.64, x + size * 0.76, y + size * 0.88);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawAudioOverlay(
   ctx: CanvasRenderingContext2D,
   id: string,
@@ -186,9 +238,10 @@ function drawAudioOverlay(
   width: number,
   height: number,
   timeSec: number,
-  size: number
+  size: number,
+  lane: number
 ) {
-  const baseY = height * 0.91;
+  const baseY = height * (0.9 - lane * 0.095);
   const span = width * 0.78 * size;
   const left = (width - span) / 2;
   const count = 50;
@@ -221,6 +274,7 @@ function drawAudioOverlay(
     ctx.fillRect(left, baseY, span, Math.max(3, height * 0.007));
   } else {
     const barW = span / (count * 1.7);
+    const baseAlpha = ctx.globalAlpha;
     for (let i = 0; i < count; i++) {
       const envelope = 0.18 + 0.82 * Math.abs(Math.sin((i / (count - 1)) * Math.PI));
       const wave = 0.22 + 0.78 * Math.abs(
@@ -229,7 +283,7 @@ function drawAudioOverlay(
       );
       const barH = height * (id === 'mirrored-audio-bars' ? 0.044 : 0.078) * envelope * wave * size;
       const x = left + i * (span / count);
-      ctx.globalAlpha *= 0.5 + 0.5 * envelope;
+      ctx.globalAlpha = baseAlpha * (0.5 + 0.5 * envelope);
       ctx.fillStyle = id === 'spectrum-bars'
         ? `hsl(${Math.round(35 + (i / count) * 115)} 62% 64%)`
         : color;
@@ -307,12 +361,13 @@ function drawInfoCard(
   ctx: CanvasRenderingContext2D,
   item: StudioOverlayDefinition,
   setting: StudioOverlaySetting,
-  input: { width: number; height: number; mode: 'quran' | 'hadith'; verse: { surahName: string; numberInSurah: number; surahNumber: number; juz?: number; hizb?: number } | null; hadithSlide: { bookName: string; slideIndex: number; totalSlidesForHadith: number; narrator: string; grade: string; kind?: string } | null; reciterName?: string; overlayImages?: Record<string, CanvasImageSource> }
+  input: { width: number; height: number; mode: 'quran' | 'hadith'; verse: { surahName: string; numberInSurah: number; surahNumber: number; juz?: number; hizb?: number; numberOfAyahs?: number } | null; hadithSlide: { bookName: string; slideIndex: number; totalSlidesForHadith: number; narrator: string; grade: string; kind?: string } | null; reciterName?: string; overlayImages?: Record<string, CanvasImageSource>; offsetY?: number }
 ) {
   const { width, height, mode, verse, hadithSlide } = input;
   const scale = clamp(setting.size / 100, 0.55, 1.6);
   const margin = Math.min(width, height) * 0.055;
   const point = getPoint(setting.position, width, height, margin);
+  point.y += input.offsetY || 0;
   const fs = Math.max(12, Math.min(width, height) * 0.028 * scale);
   const surahTitle = mode === 'quran' && verse ? `${verse.surahName} · الآية ${verse.numberInSurah}` : hadithSlide?.bookName || 'حديث نبوي شريف';
   const anchorTop = point.y < height / 2;
@@ -323,11 +378,6 @@ function drawInfoCard(
   ctx.textAlign = point.align;
   ctx.font = `600 ${fs}px "Cairo", sans-serif`;
   const x = point.x;
-  const y = point.y;
-  const line = (text: string, lineY: number, font = ctx.font) => {
-    ctx.font = font;
-    ctx.fillText(text, x, lineY, width * 0.66);
-  };
 
   if (item.kind === 'sheikh') {
     const cardW = Math.min(width * 0.42, fs * 9);
@@ -341,34 +391,19 @@ function drawInfoCard(
     const imageSize = cardH * 0.76;
     const imageX = cardX + fs * 0.32;
     const imageY = cardY + (cardH - imageSize) / 2;
-    if (image) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(imageX + imageSize / 2, imageY + imageSize / 2, imageSize / 2, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(image, imageX, imageY, imageSize, imageSize);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = setting.color;
-      ctx.beginPath();
-      ctx.arc(imageX + imageSize / 2, imageY + imageSize / 2, imageSize / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#10251D';
-      ctx.font = `700 ${fs * 0.9}px sans-serif`;
-      ctx.fillText('ق', imageX + imageSize / 2, imageY + imageSize / 2);
-    }
+    drawSheikhAvatar(ctx, image, imageX, imageY, imageSize, setting.color);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#F4F1EA';
     ctx.font = `600 ${fs * 0.72}px "Cairo", sans-serif`;
     ctx.fillText(setting.text || input.reciterName || 'القارئ', cardX + cardW - fs * 0.35, cardY + cardH / 2, cardW - imageSize - fs);
-  } else if (item.kind === 'channel' || item.kind === 'subscribe' || item.kind === 'watermark' || item.kind === 'dhikr' || item.kind === 'dua' || item.kind === 'lower-third' || item.kind === 'reciter-tag') {
+  } else if (item.kind === 'channel' || item.kind === 'subscribe' || item.kind === 'watermark' || item.kind === 'dhikr' || item.kind === 'dua' || item.kind === 'lower-third') {
     const content = setting.text || (item.kind === 'channel' ? '@اسم_حسابك' : item.title);
-    const font = item.kind === 'watermark' ? fs * 0.65 : item.kind === 'reciter-tag' ? fs * 0.66 : fs;
+    const font = item.kind === 'watermark' ? fs * 0.65 : fs;
     const textW = Math.min(width * 0.72, Math.max(fs * 5, ctx.measureText(content).width + fs * 1.4));
     const cardH = font * (item.kind === 'subscribe' ? 2.25 : 1.75);
     const cardX = point.align === 'left' ? x : point.align === 'right' ? x - textW : x - textW / 2;
     const cardY = cardTop(cardH);
-    if (item.kind !== 'watermark' && item.kind !== 'reciter-tag') {
+    if (item.kind !== 'watermark') {
       ctx.fillStyle = 'rgba(8, 18, 14, 0.78)';
       roundedRect(ctx, cardX, cardY, textW, cardH, fs * 0.42);
       ctx.fill();
@@ -402,9 +437,9 @@ function drawInfoCard(
     ctx.fillText(text, x, by + h / 2, w - fs);
   } else if (item.kind === 'recitation' || item.kind === 'source' || item.kind === 'juz' || item.kind === 'grade' || item.kind === 'counter' || item.kind === 'sajdah' || item.kind === 'tasbih') {
     const title =
-      item.kind === 'counter' && verse ? `الآية ${verse.numberInSurah} من ${verse.surahNumber ? 'السورة' : ''}` :
+      item.kind === 'counter' && verse ? `الآية ${verse.numberInSurah} من ${verse.numberOfAyahs || '—'}` :
       item.kind === 'source' ? `${hadithSlide?.bookName || 'مصدر الحديث'} · ${hadithSlide ? hadithSlide.slideIndex + 1 : 1}` :
-      item.kind === 'juz' ? 'الجزء · الحزب' :
+      item.kind === 'juz' ? `الجزء ${verse?.juz || '—'} · الحزب ${verse?.hizb || '—'}` :
       item.kind === 'grade' ? hadithSlide?.grade || 'حديث حسن' :
       item.kind === 'sajdah' ? '۩  آية سجدة  ۩' :
       item.kind === 'tasbih' ? '٣٣  ·  سُبْحَانَ الله' :
@@ -424,37 +459,28 @@ function drawInfoCard(
     ctx.stroke();
     ctx.fillStyle = setting.color;
     ctx.textAlign = point.align === 'left' ? 'left' : point.align === 'right' ? 'right' : 'center';
-    const textX = point.align === 'left' ? bx + fs * 0.6 : point.align === 'right' ? bx + cardW - fs * 0.6 : x;
+    const imageSize = cardH * 0.62;
+    const textX = point.align === 'left'
+      ? bx + fs * 0.6
+      : point.align === 'right'
+        ? bx + cardW - (item.kind === 'recitation' ? imageSize + fs * 0.6 : fs * 0.6)
+        : x;
+    const textWidth = cardW - fs - (item.kind === 'recitation' ? imageSize : 0);
     ctx.font = `700 ${fs * 0.76}px "Cairo", sans-serif`;
-    ctx.fillText(title, textX, by + cardH * (secondary ? 0.38 : 0.5), cardW - fs);
+    ctx.fillText(title, textX, by + cardH * (secondary ? 0.38 : 0.5), textWidth);
     if (secondary) {
       ctx.font = `500 ${fs * 0.56}px "Cairo", sans-serif`;
-      ctx.fillText(secondary, textX, by + cardH * 0.73, cardW - fs);
+      ctx.fillText(secondary, textX, by + cardH * 0.73, textWidth);
     }
     if (item.kind === 'recitation') {
-      const imageSize = cardH * 0.62;
       const imageX = bx + cardW - imageSize - fs * 0.3;
       const imageY = by + (cardH - imageSize) / 2;
       const image = input.overlayImages?.[item.id] || (setting.imageData ? makeBrowserImage(setting.imageData) : null);
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(imageX + imageSize / 2, imageY + imageSize / 2, imageSize / 2, 0, Math.PI * 2);
-      ctx.clip();
-      if (image) {
-        ctx.drawImage(image, imageX, imageY, imageSize, imageSize);
-      } else {
-        ctx.fillStyle = setting.color;
-        ctx.fill();
-        ctx.fillStyle = '#10251D';
-        ctx.font = `700 ${fs * 0.8}px sans-serif`;
-        ctx.fillText('ق', imageX + imageSize / 2, imageY + imageSize / 2);
-      }
-      ctx.restore();
+      drawSheikhAvatar(ctx, image, imageX, imageY, imageSize, setting.color);
     }
-  } else if (item.kind === 'intro' || item.kind === 'divider' || item.kind === 'ayah-dots' || item.kind === 'verse-seal') {
+  } else if (item.kind === 'intro' || item.kind === 'verse-seal') {
     const label = item.kind === 'intro' ? 'بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيمِ' :
-      item.kind === 'verse-seal' ? `${verse?.numberInSurah || (hadithSlide?.slideIndex ?? 0) + 1}` :
-      item.kind === 'ayah-dots' ? '۞  ۞  ۞' : '۞';
+      `${verse?.numberInSurah || (hadithSlide?.slideIndex ?? 0) + 1}`;
     ctx.fillStyle = setting.color;
     ctx.textAlign = 'center';
     ctx.font = `700 ${fs * (item.kind === 'intro' ? 1.1 : 0.9)}px "Amiri", serif`;
@@ -477,7 +503,7 @@ export function drawStudioOverlays(input: {
   timeMs: number;
   durationMs?: number;
   mode: 'quran' | 'hadith';
-  verse: { surahName: string; numberInSurah: number; surahNumber: number; number: number } | null;
+  verse: { surahName: string; numberInSurah: number; surahNumber: number; number: number; numberOfAyahs?: number } | null;
   hadithSlide: { bookName: string; slideIndex: number; totalSlidesForHadith: number; narrator: string; grade: string; kind?: string } | null;
   reciterName?: string;
   overlays?: StudioOverlaySetting[];
@@ -485,9 +511,32 @@ export function drawStudioOverlays(input: {
 }) {
   const { ctx, width, height, timeMs, mode, verse, hadithSlide } = input;
   const timeSec = timeMs / 1000;
-  for (const setting of input.overlays || []) {
+  const cardKinds = new Set<StudioOverlayKind>([
+    'sheikh', 'surah', 'recitation', 'channel', 'subscribe', 'watermark',
+    'intro', 'counter', 'dhikr', 'source', 'juz', 'sajdah', 'grade', 'dua',
+    'tasbih', 'lower-third', 'verse-seal',
+  ]);
+  const cardLanes = new Map<string, number>();
+  let audioLane = 0;
+  let progressLane = 0;
+  const settings = input.overlays || [];
+  const bottomCardPresent = settings.some((setting) => {
     const item = STUDIO_OVERLAYS.find((overlay) => overlay.id === setting.id);
-    if (!item) continue;
+    return Boolean(item && (!item.modes || item.modes.includes(mode)) && cardKinds.has(item.kind) && setting.position.startsWith('bottom'));
+  });
+  const bottomProgressPresent = settings.some((setting) => {
+    const item = STUDIO_OVERLAYS.find((overlay) => overlay.id === setting.id);
+    return item?.kind === 'progress' && setting.position.startsWith('bottom');
+  });
+  const sajdahVerses = new Set([
+    '7:206', '13:15', '16:49', '17:107', '19:58',
+    '22:18', '22:77', '25:60', '27:25', '32:15',
+    '38:24', '41:37', '53:62', '84:21', '96:19',
+  ]);
+  for (const setting of settings) {
+    const item = STUDIO_OVERLAYS.find((overlay) => overlay.id === setting.id);
+    if (!item || (item.modes && !item.modes.includes(mode))) continue;
+    if (item.kind === 'sajdah' && (!verse || !sajdahVerses.has(`${verse.surahNumber}:${verse.numberInSurah}`))) continue;
     let visibility = 1;
     if (item.kind === 'subscribe' && input.durationMs) {
       const remainingMs = input.durationMs - timeMs;
@@ -496,15 +545,26 @@ export function drawStudioOverlays(input: {
     }
     const alpha = clamp(setting.opacity, 0, 100) / 100;
     const size = clamp(setting.size, 45, 170) / 100;
+    let offsetY = 0;
+    if (cardKinds.has(item.kind) && setting.position !== 'center') {
+      const lane = cardLanes.get(setting.position) || 0;
+      cardLanes.set(setting.position, lane + 1);
+      offsetY = height * 0.095 * lane * (setting.position.startsWith('top') ? 1 : -1);
+    }
     ctx.save();
     ctx.globalAlpha *= alpha * visibility;
 
     if (item.kind === 'audio') {
-      drawAudioOverlay(ctx, item.id, setting.color, width, height, timeSec, size);
+      const lane = audioLane++ + (bottomCardPresent ? (bottomProgressPresent ? 2 : 1) : bottomProgressPresent ? 0.6 : 0);
+      drawAudioOverlay(ctx, item.id, setting.color, width, height, timeSec, size, lane);
     } else if (item.kind === 'frame') {
       drawFrame(ctx, item.variant || 0, setting.color, width, height, size);
-    } else if (item.kind === 'progress' || item.kind === 'reading-progress') {
-      const y = setting.position.startsWith('top') ? height * 0.045 : height * 0.955;
+    } else if (item.kind === 'progress') {
+      const top = setting.position.startsWith('top');
+      const y = top
+        ? height * (0.105 + progressLane * 0.018)
+        : height * ((bottomCardPresent && bottomProgressPresent ? 0.84 : bottomCardPresent ? 0.81 : 0.885) - progressLane * 0.018);
+      progressLane += 1;
       const x = width * 0.07;
       const w = width * 0.86;
       const h = Math.max(3, height * (item.kind === 'progress' ? 0.008 : 0.004) * size);
@@ -517,6 +577,7 @@ export function drawStudioOverlays(input: {
       ctx.fill();
     } else if (item.kind === 'effect') {
       ctx.save();
+      const baseAlpha = ctx.globalAlpha;
       if (item.variant === 0 || item.variant === 2) {
         const count = item.variant === 0 ? 38 : 48;
         for (let i = 0; i < count; i++) {
@@ -526,7 +587,7 @@ export function drawStudioOverlays(input: {
             ? (height * 0.18 + (((i * 277 + drift) % 720) / 1000) * height * 0.72)
             : (((i * 307 + 61) % 991) / 991) * height * 0.66;
           const twinkle = item.variant === 2 ? 0.2 + 0.7 * Math.abs(Math.sin(timeSec * 1.6 + i)) : 0.45;
-          ctx.globalAlpha = alpha * twinkle;
+          ctx.globalAlpha = baseAlpha * twinkle;
           ctx.fillStyle = setting.color;
           ctx.beginPath();
           ctx.arc(x, y, Math.max(1, width * (item.variant === 0 ? 0.0018 : 0.0012) * size), 0, Math.PI * 2);
@@ -554,7 +615,7 @@ export function drawStudioOverlays(input: {
         ctx.fillRect(0, 0, width, height);
       }
       ctx.restore();
-    } else if (item.kind === 'geometry' || item.kind === 'floral' || item.kind === 'arabesque' || item.kind === 'side-ornament' || item.kind === 'corner-stars' || item.kind === 'vertical-divider' || item.kind === 'double-frame' || item.kind === 'gradient' || item.kind === 'calligraphy-sparks') {
+    } else if (item.kind === 'geometry' || item.kind === 'floral' || item.kind === 'arabesque' || item.kind === 'gradient') {
       ctx.save();
       ctx.strokeStyle = setting.color;
       ctx.fillStyle = setting.color;
@@ -574,22 +635,14 @@ export function drawStudioOverlays(input: {
           ctx.lineTo(x, height * 0.97);
           ctx.stroke();
         }
-      } else if (item.kind === 'floral' || item.kind === 'corner-stars') {
+      } else if (item.kind === 'floral') {
         const points = [[0.055, 0.07], [0.945, 0.07], [0.055, 0.93], [0.945, 0.93]];
         for (const [px, py] of points) {
-          const r = Math.min(width, height) * (item.kind === 'floral' ? 0.018 : 0.009) * size;
+          const r = Math.min(width, height) * 0.018 * size;
           ctx.beginPath();
-          if (item.kind === 'floral') {
-            for (let j = 0; j < 8; j++) {
-              const a = j * Math.PI / 4;
-              ctx.ellipse(width * px + Math.cos(a) * r, height * py + Math.sin(a) * r, r * 0.38, r * 0.8, a, 0, Math.PI * 2);
-            }
-          } else {
-            for (let j = 0; j < 8; j++) {
-              const a = j * Math.PI / 4;
-              ctx.moveTo(width * px, height * py);
-              ctx.lineTo(width * px + Math.cos(a) * r, height * py + Math.sin(a) * r);
-            }
+          for (let j = 0; j < 8; j++) {
+            const a = j * Math.PI / 4;
+            ctx.ellipse(width * px + Math.cos(a) * r, height * py + Math.sin(a) * r, r * 0.38, r * 0.8, a, 0, Math.PI * 2);
           }
           ctx.stroke();
         }
@@ -602,40 +655,12 @@ export function drawStudioOverlays(input: {
           else ctx.lineTo(x, yy);
         }
         ctx.stroke();
-      } else if (item.kind === 'side-ornament' || item.kind === 'vertical-divider') {
-        const x = setting.position.endsWith('right') ? width * 0.94 : width * 0.06;
-        ctx.beginPath();
-        ctx.moveTo(x, height * 0.2);
-        ctx.lineTo(x, height * 0.8);
-        ctx.stroke();
-        for (let i = 0; i < 7; i++) {
-          const y = height * (0.23 + i * 0.09);
-          ctx.beginPath();
-          ctx.moveTo(x - width * 0.012, y);
-          ctx.lineTo(x, y - height * 0.012);
-          ctx.lineTo(x + width * 0.012, y);
-          ctx.lineTo(x, y + height * 0.012);
-          ctx.closePath();
-          ctx.stroke();
-        }
-      } else if (item.kind === 'double-frame') {
-        ctx.strokeRect(width * 0.055, height * 0.06, width * 0.89, height * 0.88);
-        ctx.strokeRect(width * 0.07, height * 0.08, width * 0.86, height * 0.84);
       } else if (item.kind === 'gradient') {
         const grad = ctx.createLinearGradient(0, height * 0.68, 0, height);
         grad.addColorStop(0, `${setting.color}00`);
         grad.addColorStop(1, `${setting.color}2D`);
         ctx.fillStyle = grad;
         ctx.fillRect(0, height * 0.65, width, height * 0.35);
-      } else {
-        ctx.globalAlpha *= 0.7;
-        for (let i = 0; i < 18; i++) {
-          const x = width / 2 + Math.cos(i * 1.7 + timeSec * 0.2) * width * (0.12 + (i % 4) * 0.045);
-          const y = height / 2 + Math.sin(i * 2.3 + timeSec * 0.15) * height * (0.1 + (i % 3) * 0.045);
-          ctx.beginPath();
-          ctx.arc(x, y, Math.max(1, width * 0.0015 * size), 0, Math.PI * 2);
-          ctx.fill();
-        }
       }
       ctx.restore();
     } else if (item.kind === 'lantern' || item.kind === 'crescent') {
@@ -686,6 +711,7 @@ export function drawStudioOverlays(input: {
         hadithSlide,
         reciterName: input.reciterName,
         overlayImages: input.overlayImages,
+        offsetY,
       });
     }
     ctx.restore();

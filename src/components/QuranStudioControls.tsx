@@ -211,8 +211,8 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
     { num: 1, title: ui.step1Quran },
     { num: 2, title: ui.step2Bg },
     { num: 3, title: ui.step3Text },
-    { num: 4, title: ui.step4Size },
-    { num: 5, title: 'الإضافات' },
+    { num: 4, title: 'الإضافات' },
+    { num: 5, title: ui.step4Size },
   ];
 
   const doneSet = useMemo(() => new Set(doneSteps), [doneSteps]);
@@ -221,21 +221,22 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
   const canFinish = !isLoadingVerses && verseCount > 0;
   const exportUnlocked = allStepsDone && canFinish;
 
-  // Reaching step 4 after reviewing steps 1-3 completes the checklist.
+  // Complete the final checklist item when moving from overlays to export settings.
   useEffect(() => {
-    if (activeStep === 4 && !doneSet.has(4) && [1, 2, 3].every((s) => doneSet.has(s))) {
+    if (activeStep === 5 && !doneSet.has(4) && [1, 2, 3].every((s) => doneSet.has(s))) {
       onStepDone(4);
     }
   }, [activeStep, doneSet, onStepDone]);
 
   const goNextStep = () => {
-    onStepDone(activeStep);
-    const next = Math.min(4, activeStep + 1);
-    if (next === 4) {
-      const covered = [1, 2, 3].every((s) => s === activeStep || doneSet.has(s));
-      if (covered) onStepDone(4);
+    if (activeStep <= 3) {
+      onStepDone(activeStep);
+      if (activeStep === 3) {
+        const covered = [1, 2, 3].every((s) => s === activeStep || doneSet.has(s));
+        if (covered) onStepDone(3);
+      }
     }
-    setActiveStep(next);
+    setActiveStep(Math.min(5, activeStep + 1));
   };
 
   const handleOpenExport = () => {
@@ -785,7 +786,9 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
           </div>
         )}
 
-        {activeStep === 4 && (
+        {activeStep === 4 && <StudioOverlaysPanel mode="quran" style={style} onChange={onStyleChange} />}
+
+        {activeStep === 5 && (
           <div className="space-y-4">
             <div>
               <h3 className="text-sm font-bold text-[#F4F1EA]">{ui.qStep4Title}</h3>
@@ -879,7 +882,6 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
           </div>
         )}
 
-        {activeStep === 5 && <StudioOverlaysPanel style={style} onChange={onStyleChange} />}
       </div>
 
       {/* Step Footer Quick Navigation: pinned to the bottom of the panel so "Next Step" is always reachable */}
@@ -896,9 +898,9 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
           {ui.prevStep}
         </button>
         <span className="text-xs font-medium text-[#9BA8A1] tabular-nums">
-          {activeStep === 5 ? 'الإضافات' : `${ui.stepOf} ${activeStep} / 4`}
+          {`${ui.stepOf} ${activeStep} / 5`}
         </span>
-        {activeStep < 4 ? (
+        {activeStep < 5 ? (
           <button
             type="button"
             onClick={goNextStep}

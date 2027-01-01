@@ -259,7 +259,7 @@ async function readCachedSurahVerses(
     };
     const expectedAyahs = SURAHS_CATALOG.find((item) => item.number === surah)?.numberOfAyahs ?? 0;
     if (
-      parsed.version !== 2 ||
+      parsed.version !== 3 ||
       !parsed.exact ||
       !Array.isArray(parsed.verses) ||
       !hasCompleteOfficialTiming(parsed.verses, expectedAyahs)
@@ -280,7 +280,7 @@ async function writeCachedSurahVerses(
     await fsp.mkdir(QURAN_CACHE_DIR, { recursive: true });
     const file = versesDiskPath(reciterId, translationLang, surah);
     const tmp = `${file}.${process.pid}.tmp`;
-    await fsp.writeFile(tmp, JSON.stringify({ version: 2, exact: true, verses }), 'utf8');
+    await fsp.writeFile(tmp, JSON.stringify({ version: 3, exact: true, verses }), 'utf8');
     await fsp.rename(tmp, file);
   } catch {
     // Best-effort only
@@ -498,6 +498,7 @@ export async function loadFullSurahVerses(
             surahName: surahMeta.name,
             ...(ayah.j ? { juz: ayah.j } : {}),
             ...(ayah.h ? { hizb: Math.ceil(ayah.h / 4) } : {}),
+            numberOfAyahs: surahMeta.numberOfAyahs,
             text: ayah.t,
             translation,
             audioUrl: proxiedSurahAudioUrl,

@@ -138,13 +138,14 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
   onStepDone,
 }) => {
   const [activeStep, setActiveStep] = useState<number>(1);
-  const [step3Tab, setStep3Tab] = useState<'bg' | 'font' | 'size'>('bg');
+  const [step3Tab, setStep3Tab] = useState<'bg' | 'font'>('bg');
 
   const STEPS = [
     { num: 1, title: ui.step1Hadith },
     { num: 2, title: ui.step2Voice },
     { num: 3, title: ui.step3HadithStyle },
     { num: 4, title: 'الإضافات' },
+    { num: 5, title: 'المقاس والتصدير' },
   ];
 
   const doneSet = useMemo(() => new Set(doneSteps), [doneSteps]);
@@ -159,8 +160,8 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
   }, [activeStep, doneSet, onStepDone]);
 
   const goNextStep = () => {
-    onStepDone(activeStep);
-    const next = Math.min(3, activeStep + 1);
+    if (activeStep <= 3) onStepDone(activeStep);
+    const next = Math.min(5, activeStep + 1);
     if (next === 3) {
       const covered = [1, 2].every((s) => s === activeStep || doneSet.has(s));
       if (covered) onStepDone(3);
@@ -184,7 +185,7 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
       className="order-2 flex min-w-0 flex-col rounded-2xl border border-[#1D3028] bg-[#0F1B16] shadow-md lg:sticky lg:top-[87px] lg:order-1 lg:max-h-[calc(100vh-103px)]"
     >
       {/* Numbered Stepper Tabs */}
-      <div className="grid grid-cols-4 gap-1 rounded-t-2xl border-b border-[#1D3028] bg-[#0B1511] p-1.5">
+      <div className="grid grid-cols-2 gap-1 rounded-t-2xl border-b border-[#1D3028] bg-[#0B1511] p-1.5 sm:grid-cols-5">
         {STEPS.map((st) => {
           const active = activeStep === st.num;
           const done = doneSet.has(st.num) && !active;
@@ -659,7 +660,7 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
 
         {activeStep === 3 && (
           <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-1 rounded-xl border border-[#1D3028] bg-[#08110D] p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#1D3028] bg-[#08110D] p-1">
               <button
                 type="button"
                 onClick={() => setStep3Tab('bg')}
@@ -677,15 +678,6 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
                 }`}
               >
                 {ui.hTabFont}
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep3Tab('size')}
-                className={`min-h-[34px] rounded-lg px-1 text-xs font-bold ${
-                  step3Tab === 'size' ? 'bg-[#17785D] text-white' : 'text-[#9BA8A1]'
-                }`}
-              >
-                {ui.hTabSize}
               </button>
             </div>
 
@@ -712,93 +704,73 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
               <TypographyStylePanel mode="hadith" style={style} onChange={onStyleChange} ui={ui} />
             )}
 
-            {step3Tab === 'size' && (
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {ASPECT_RATIO_OPTIONS.map((opt) => {
-                    const active = style.aspectRatio === opt.ratio;
-                    return (
-                      <button
-                        key={opt.ratio}
-                        type="button"
-                        onClick={() => onStyleChange({ aspectRatio: opt.ratio })}
-                        className={`flex flex-col items-start gap-1.5 rounded-xl border p-3 text-start transition-colors ${
-                          active
-                            ? 'border-[#1E8A6B] bg-[#14352B]'
-                            : 'border-[#1D3028] bg-[#0B1511] hover:border-[#1E8A6B]/70'
-                        }`}
-                      >
-                        <div className="flex w-full items-center justify-between gap-2">
-                          <span
-                            className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                              active ? 'bg-[#17785D] text-white' : 'bg-[#13221C] text-[#9BA8A1]'
-                            }`}
-                          >
-                            {opt.icon}
-                          </span>
-                          <span dir="ltr" className="font-mono text-[11px] font-bold text-[#66D1B0] tabular-nums">
-                            {opt.dims}
-                          </span>
-                        </div>
-                        <div>
-                          <p className="text-xs font-bold text-[#F4F1EA]">
-                            {ui.isArabic ? opt.titleAr : opt.titleIntl}
-                          </p>
-                          <p className="text-[10px] text-[#9BA8A1]">{opt.hint}</p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {!exportUnlocked ? (
-                  <div className="space-y-1.5 rounded-xl border border-[#D4AF37]/40 bg-[#2A2110]/70 p-3.5">
-                    <p className="flex items-center gap-1.5 text-xs font-bold text-[#F0DFA8]">
-                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {ui.exportStepsGateTitle}
-                    </p>
-                    <p className="text-[11px] leading-relaxed text-[#D9C9A0]">{ui.exportStepsGateHint}</p>
-                    {missingSteps.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {missingSteps.map((s) => (
-                          <button
-                            key={s}
-                            type="button"
-                            onClick={() => setActiveStep(s)}
-                            className="rounded-lg border border-[#D4AF37]/40 bg-[#0B1511] px-2 py-1 text-[11px] font-semibold text-[#F0DFA8] hover:border-[#D4AF37]"
-                          >
-                            {ui.stepOf} {s}: {STEPS[s - 1].title}
-                          </button>
-                        ))}
-                      </div>
-                    ) : selectedQueue.length === 0 ? (
-                      <p className="text-[11px] text-[#D9C9A0]">{ui.addHadithPrompt}</p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="flex items-center gap-1.5 rounded-xl border border-[#1E8A6B]/40 bg-[#14352B]/70 px-3 py-2 text-[11px] font-semibold text-[#AEE5D2]">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#66D1B0]" aria-hidden="true" />
-                    {ui.exportReadyLabel}
-                  </p>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleOpenExport}
-                  disabled={!exportUnlocked}
-                  className={`mt-2 min-h-[46px] w-full rounded-xl px-4 py-3 text-sm font-bold shadow-xs transition-colors ${
-                    exportUnlocked
-                      ? 'bg-[#D4AF37] text-[#0B1511] hover:bg-[#E7C873]'
-                      : 'cursor-not-allowed bg-[#3A3421] text-[#9BA8A1]'
-                  }`}
-                >
-                  {ui.exportHadithMp4}
-                </button>
-              </div>
-            )}
           </div>
         )}
-        {activeStep === 4 && <StudioOverlaysPanel style={style} onChange={onStyleChange} />}
+        {activeStep === 4 && <StudioOverlaysPanel mode="hadith" style={style} onChange={onStyleChange} />}
+        {activeStep === 5 && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-[#F4F1EA]">المقاس والتصدير</h3>
+              <p className="mt-0.5 text-xs text-[#9BA8A1]">اختر أبعاد الفيديو ثم صدّر مشروعك.</p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {ASPECT_RATIO_OPTIONS.map((opt) => {
+                const active = style.aspectRatio === opt.ratio;
+                return (
+                  <button
+                    key={opt.ratio}
+                    type="button"
+                    onClick={() => onStyleChange({ aspectRatio: opt.ratio })}
+                    className={`flex items-center justify-between gap-2 rounded-xl border p-3 text-start ${
+                      active ? 'border-[#1E8A6B] bg-[#14352B]' : 'border-[#1D3028] bg-[#0B1511]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className="text-[#66D1B0]">{opt.icon}</span>
+                      <span className="text-xs font-bold text-[#F4F1EA]">{ui.isArabic ? opt.titleAr : opt.titleIntl}</span>
+                    </span>
+                    <span dir="ltr" className="font-mono text-[11px] text-[#66D1B0]">{opt.dims}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {!exportUnlocked ? (
+              <div className="space-y-2 rounded-xl border border-[#D4AF37]/40 bg-[#2A2110]/70 p-3.5">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-[#F0DFA8]">
+                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  {ui.exportStepsGateTitle}
+                </p>
+                <p className="text-[11px] leading-relaxed text-[#D9C9A0]">{ui.exportStepsGateHint}</p>
+                {missingSteps.map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    onClick={() => setActiveStep(step)}
+                    className="me-1 rounded-lg border border-[#D4AF37]/40 px-2 py-1 text-[11px] text-[#F0DFA8]"
+                  >
+                    {ui.stepOf} {step}: {STEPS[step - 1].title}
+                  </button>
+                ))}
+                {selectedQueue.length === 0 && <p className="text-[11px] text-[#D9C9A0]">{ui.addHadithPrompt}</p>}
+              </div>
+            ) : (
+              <p className="flex items-center gap-1.5 rounded-xl border border-[#1E8A6B]/40 bg-[#14352B]/70 px-3 py-2 text-[11px] font-semibold text-[#AEE5D2]">
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#66D1B0]" aria-hidden="true" />
+                {ui.exportReadyLabel}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={handleOpenExport}
+              disabled={!exportUnlocked}
+              className={`min-h-[46px] w-full rounded-xl px-4 py-3 text-sm font-bold ${
+                exportUnlocked ? 'bg-[#D4AF37] text-[#0B1511] hover:bg-[#E7C873]' : 'cursor-not-allowed bg-[#3A3421] text-[#9BA8A1]'
+              }`}
+            >
+              {ui.exportHadithMp4}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Step Footer Navigation: pinned to the bottom of the panel so "Next Step" is always reachable */}
@@ -815,9 +787,9 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
           {ui.prevStep}
         </button>
         <span className="text-xs font-medium text-[#9BA8A1] tabular-nums">
-          {activeStep === 4 ? 'الإضافات' : `${ui.stepOf} ${activeStep} / 3`}
+          {`${ui.stepOf} ${activeStep} / 5`}
         </span>
-        {activeStep < 3 ? (
+        {activeStep < 5 ? (
           <button
             type="button"
             onClick={goNextStep}

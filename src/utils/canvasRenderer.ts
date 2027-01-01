@@ -6,7 +6,7 @@ import type {
   StudioMode,
   VideoStyleSettings,
 } from '../types/studio';
-import { drawStudioOverlays } from './studioOverlays';
+import { drawStudioOverlays, overlaySuppressesLegacyMetadata } from './studioOverlays';
 
 export async function preloadStudioOverlayImages(
   overlays: StudioOverlaySetting[] = []
@@ -294,6 +294,8 @@ export function renderStudioFrame(input: RenderFrameInput): void {
 
   const metaColor = style.metaTextColor || '#E7C873';
   const transColor = style.translationColor || '#F0EBE0';
+  const hideLegacyMetadata =
+    style.overlays?.some((overlay) => overlaySuppressesLegacyMetadata(overlay.id, mode)) || false;
 
   const isDarkColor = (hex: string) => {
     const clean = hex.replace('#', '');
@@ -307,7 +309,7 @@ export function renderStudioFrame(input: RenderFrameInput): void {
   const metaIsDark = isDarkColor(metaColor);
 
   // 3. Corner Metadata (Surah + Ayah OR Hadith Book + Slide) + Optional Reciter Name
-  if (style.showCornerMeta || (style.showReciterName && reciterName)) {
+  if (!hideLegacyMetadata && (style.showCornerMeta || (style.showReciterName && reciterName))) {
     const padX = width * 0.055;
     const padY = height * 0.05;
     const metaSize = Math.round(Math.min(width, height) * 0.025);

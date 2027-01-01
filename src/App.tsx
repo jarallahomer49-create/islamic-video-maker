@@ -543,6 +543,7 @@ export default function App() {
                 numberInSurah: a,
                 surahNumber,
                 surahName: meta.name,
+                numberOfAyahs: meta.numberOfAyahs,
                 text: `${meta.name} — الآية ${a}`,
                 audioUrl: proxiedSurahUrl,
                 surahAudioUrl: proxiedSurahUrl,
