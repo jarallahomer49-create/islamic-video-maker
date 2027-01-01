@@ -909,6 +909,7 @@ export default function App() {
       startOrSeek();
     }
 
+    const blockVerses = verses.slice(blockStart, blockEnd + 1);
     let rafId = 0;
 
     const tick = () => {
@@ -917,7 +918,6 @@ export default function App() {
         const audioMs = audio.currentTime * 1000;
         // Map the real audio clock through each ayah's own official interval. Do not
         // treat pauses between ayahs as spoken text or let them advance the highlight.
-        const blockVerses = verses.slice(blockStart, blockEnd + 1);
         let mappedVerse: QuranVerse | undefined;
         for (const verse of blockVerses) {
           const verseStart = verse.surahStartMs ?? 0;
@@ -926,7 +926,7 @@ export default function App() {
         }
         const mappedVerseStart = mappedVerse?.surahStartMs ?? surahStartOffsetMs;
         const mappedOffset = mappedVerse
-          ? Math.max(0, Math.min(mappedVerse.durationMs, audioMs - mappedVerseStart))
+          ? Math.max(0, Math.min(Math.max(0, mappedVerse.durationMs - 1), audioMs - mappedVerseStart))
           : 0;
         const mappedMs = activeQuranCycleRef.current +
           (mappedVerse?.startMs ?? surahFirst.startMs) + mappedOffset;
