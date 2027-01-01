@@ -317,6 +317,14 @@ export interface UiStrings {
   authErrorExists: string;
   authErrorWrong: string;
   authErrorNetwork: string;
+  authEmail: string;
+  authErrorEmail: string;
+  authErrorWeak: string;
+  authErrorUnconfirmed: string;
+  authErrorRate: string;
+  authConfirmSent: string;
+  fullscreenEnter: string;
+  fullscreenExit: string;
   accountBadge: string;
   logoutBtn: string;
   cloudLibraryNote: string;
@@ -574,9 +582,17 @@ const DEFAULT_AR: UiStrings = {
   authLoginSubmit: 'دخول',
   authSignupSubmit: 'إنشاء الحساب',
   authErrorShort: 'الاسم وكلمة المرور مطلوبان (كلمة المرور 4 أحرف على الأقل).',
-  authErrorExists: 'يوجد حساب بهذا الاسم بالفعل على هذا الجهاز.',
+  authErrorExists: 'يوجد حساب مسجّل بهذه البيانات بالفعل. جرّب تسجيل الدخول.',
   authErrorWrong: 'الاسم أو كلمة المرور غير صحيحة.',
   authErrorNetwork: 'تعذر الوصول إلى السيرفر. تحقق من الاتصال ثم أعد المحاولة.',
+  authEmail: 'البريد الإلكتروني',
+  authErrorEmail: 'أدخل بريداً إلكترونياً صحيحاً.',
+  authErrorWeak: 'كلمة المرور قصيرة أو ضعيفة (6 أحرف على الأقل).',
+  authErrorUnconfirmed: 'لم يتم تأكيد البريد بعد. افتح رابط التأكيد المرسل إلى بريدك ثم سجّل الدخول.',
+  authErrorRate: 'محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم أعد المحاولة.',
+  authConfirmSent: 'أرسلنا رابط تأكيد إلى بريدك. افتحه ثم سجّل الدخول هنا.',
+  fullscreenEnter: 'ملء الشاشة',
+  fullscreenExit: 'خروج من ملء الشاشة',
   accountBadge: 'الحساب',
   logoutBtn: 'خروج',
   cloudLibraryNote: 'أنت داخل بحسابك — تظهر مكتبة عملك فقط بدون المكتبة المحلية.',
@@ -834,9 +850,17 @@ const DEFAULT_EN: UiStrings = {
   authLoginSubmit: 'Log in',
   authSignupSubmit: 'Create account',
   authErrorShort: 'Name and password are required (password at least 4 characters).',
-  authErrorExists: 'An account with this name already exists on this device.',
+  authErrorExists: 'An account with these details already exists. Try logging in.',
   authErrorWrong: 'Incorrect name or password.',
   authErrorNetwork: 'Could not reach the server. Check your connection and try again.',
+  authEmail: 'Email',
+  authErrorEmail: 'Enter a valid email address.',
+  authErrorWeak: 'Password is too short or weak (at least 6 characters).',
+  authErrorUnconfirmed: 'Email not confirmed yet. Open the confirmation link sent to your inbox, then log in.',
+  authErrorRate: 'Too many attempts in a short time. Wait a moment and try again.',
+  authConfirmSent: 'We sent a confirmation link to your email. Open it, then log in here.',
+  fullscreenEnter: 'Fullscreen',
+  fullscreenExit: 'Exit fullscreen',
   accountBadge: 'Account',
   logoutBtn: 'Log out',
   cloudLibraryNote: 'You are signed in — only your work library is shown, no local library.',

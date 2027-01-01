@@ -22,6 +22,8 @@ export interface RenderFrameInput {
   crossfadeAlpha?: number;
   reciterName?: string;
   translationDir?: 'rtl' | 'ltr';
+  /** Draws only the dimming layers and text, so FFmpeg can composite them over the real video. */
+  transparentBackground?: boolean;
 }
 
 function drawCoverImage(
@@ -181,6 +183,7 @@ export function renderStudioFrame(input: RenderFrameInput): void {
     crossfadeAlpha = 0,
     reciterName,
     translationDir = 'ltr',
+    transparentBackground = false,
   } = input;
 
   ctx.save();
@@ -192,7 +195,7 @@ export function renderStudioFrame(input: RenderFrameInput): void {
   fallbackGrad.addColorStop(0.5, '#1F3129');
   fallbackGrad.addColorStop(1, '#121C17');
   ctx.fillStyle = fallbackGrad;
-  ctx.fillRect(0, 0, width, height);
+  if (!transparentBackground) ctx.fillRect(0, 0, width, height);
 
   // Ken Burns smooth motion factor (1.0 -> 1.10)
   const kbProgress = 0.5 - 0.5 * Math.cos((localBgSec / 25) * Math.PI * 2);
@@ -200,7 +203,9 @@ export function renderStudioFrame(input: RenderFrameInput): void {
   const kbPanX = Math.sin(localBgSec * 0.12) * width * 0.015;
   const kbPanY = Math.cos(localBgSec * 0.09) * height * 0.012;
 
-  if (
+  if (transparentBackground) {
+    // The background comes from the video input in FFmpeg
+  } else if (
     bgVideoElement &&
     bgVideoElement.readyState >= 2 &&
     bgVideoElement.videoWidth > 0 &&
