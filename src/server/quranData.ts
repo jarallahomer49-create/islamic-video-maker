@@ -244,12 +244,14 @@ async function readCachedSurahVerses(
     const stat = await fsp.stat(file);
     if (Date.now() - stat.mtimeMs > VERSES_TTL_MS) return null;
     const parsed = JSON.parse(await fsp.readFile(file, 'utf8')) as {
+      version?: number;
       exact?: boolean;
       verses?: QuranVerse[];
     };
     const expectedAyahs = SURAHS_CATALOG.find((item) => item.number === surah)?.numberOfAyahs ?? 0;
     if (
-      !parsed?.exact ||
+      parsed.version !== 2 ||
+      !parsed.exact ||
       !Array.isArray(parsed.verses) ||
       !hasCompleteOfficialTiming(parsed.verses, expectedAyahs)
     ) return null;
@@ -269,7 +271,7 @@ async function writeCachedSurahVerses(
     await fsp.mkdir(QURAN_CACHE_DIR, { recursive: true });
     const file = versesDiskPath(reciterId, translationLang, surah);
     const tmp = `${file}.${process.pid}.tmp`;
-    await fsp.writeFile(tmp, JSON.stringify({ exact: true, verses }), 'utf8');
+    await fsp.writeFile(tmp, JSON.stringify({ version: 2, exact: true, verses }), 'utf8');
     await fsp.rename(tmp, file);
   } catch {
     // Best-effort only
