@@ -915,8 +915,21 @@ export default function App() {
       if (!isPlayingRef.current) return;
       if (!audio.paused && Number.isFinite(audio.currentTime)) {
         const audioMs = audio.currentTime * 1000;
-        const timelinePosInSurah = Math.max(0, audioMs - surahStartOffsetMs);
-        const mappedMs = activeQuranCycleRef.current + surahFirst.startMs + timelinePosInSurah;
+        // Map the real audio clock through each ayah's own official interval. Do not
+        // treat pauses between ayahs as spoken text or let them advance the highlight.
+        const blockVerses = verses.slice(blockStart, blockEnd + 1);
+        let mappedVerse: QuranVerse | undefined;
+        for (const verse of blockVerses) {
+          const verseStart = verse.surahStartMs ?? 0;
+          if (audioMs >= verseStart) mappedVerse = verse;
+          else break;
+        }
+        const mappedVerseStart = mappedVerse?.surahStartMs ?? surahStartOffsetMs;
+        const mappedOffset = mappedVerse
+          ? Math.max(0, Math.min(mappedVerse.durationMs, audioMs - mappedVerseStart))
+          : 0;
+        const mappedMs = activeQuranCycleRef.current +
+          (mappedVerse?.startMs ?? surahFirst.startMs) + mappedOffset;
 
         if (audioMs >= surahEndOffsetMs - 80 || audio.ended) {
           const nextTimelineMs = activeQuranCycleRef.current + surahLast.endMs;
