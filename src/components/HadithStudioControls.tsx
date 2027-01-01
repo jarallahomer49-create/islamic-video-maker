@@ -544,8 +544,12 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
                       }`}
                     >
                       <div className="min-w-0 pe-2">
-                        <p className="text-xs font-bold text-[#F4F1EA]">{voice.name}</p>
-                        <p className="mt-0.5 text-[11px] text-[#9BA8A1]">{voice.description}</p>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="text-xs font-bold text-[#F4F1EA]">{voice.name}</span>
+                          <span className="text-[11px] font-semibold text-[#E7C873]">
+                            {voice.description}
+                          </span>
+                        </p>
                       </div>
                       <span className="shrink-0 whitespace-nowrap rounded-md border border-[#1D3028] bg-[#13221C] px-2 py-0.5 text-[10px] font-bold text-[#66D1B0]">
                         {voice.dialect}
