@@ -1,11 +1,8 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Download, Loader2, Lock, X, AlertCircle, Zap } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Crop, Download, Loader2, Lock, X, AlertCircle, Zap } from 'lucide-react';
 import type { AspectRatio, ExportProgressState } from '../types/studio';
 import { formatEtaArabic, type ExportLayout } from '../utils/exportPlanner';
 import type { UiStrings } from '../utils/i18n';
-
-// All ratios the studio supports, so the modal always reflects the studio's current choice
-const ASPECT_OPTIONS: AspectRatio[] = ['16:9', '9:16', '1:1', '4:5', '4:3', '3:4', '21:9', '2:3'];
 
 export interface ExportPlanPreview {
   count: number;
@@ -33,7 +30,9 @@ interface ExportModalProps {
   nativeEngine?: boolean;
   cloudEngine?: boolean;
   canStartExport?: boolean;
+  /** The size picked in the studio; the modal only displays it. */
   aspectRatio?: AspectRatio;
+  /** @deprecated The size is chosen in the studio only. Accepted so existing callers still compile; ignored. */
   onAspectRatioChange?: (aspectRatio: AspectRatio) => void;
 }
 
@@ -53,7 +52,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   cloudEngine = false,
   canStartExport = true,
   aspectRatio = '16:9',
-  onAspectRatioChange,
 }) => {
   if (!isOpen) return null;
 
@@ -233,40 +231,17 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </div>
               ) : null}
 
-              <div className="space-y-2">
-                <span className="block text-xs font-semibold text-[#F4F1EA]">{ui.exportAspectLabel}</span>
-                <div
-                  className="grid grid-cols-4 gap-2"
-                  role="radiogroup"
-                  aria-label={ui.exportAspectLabel}
-                >
-                  {ASPECT_OPTIONS.map((ratio) => {
-                    const selected = aspectRatio === ratio;
-                    const hint =
-                      ratio === '9:16'
-                        ? ui.exportAspectVertical.replace(ratio, '').trim()
-                        : ratio === '16:9'
-                        ? ui.exportAspectHorizontal.replace(ratio, '').trim()
-                        : '';
-                    return (
-                      <button
-                        key={ratio}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => onAspectRatioChange?.(ratio)}
-                        className={`flex min-h-[48px] flex-col items-center justify-center rounded-xl border px-1.5 py-1.5 text-xs font-bold tabular-nums transition-colors ${
-                          selected
-                            ? 'border-[#1E8A6B] bg-[#14352B] text-[#E6F7F0]'
-                            : 'border-[#1D3028] bg-[#0B1511] text-[#9BA8A1] hover:border-[#2A4A3D]'
-                        }`}
-                      >
-                        <span dir="ltr">{ratio}</span>
-                        {hint ? <span className="text-[10px] font-semibold opacity-80">{hint}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#1D3028] bg-[#0B1511] px-2.5 py-1.5 text-[11px] font-semibold text-[#D6E4DD]"
+                data-testid="export-aspect-badge"
+              >
+                <Crop className="h-3.5 w-3.5 shrink-0 text-[#66D1B0]" aria-hidden="true" />
+                <span>
+                  {ui.exportAspectCurrent.replace('{ratio}', '')}
+                  <strong className="text-[#E7C873]" dir="ltr">
+                    {aspectRatio}
+                  </strong>
+                </span>
               </div>
 
               <div className="space-y-2">
