@@ -1250,7 +1250,8 @@ async function startServer() {
       verses,
       surahAudioUrl: loaded.surahAudioUrl,
       totalDurationMs,
-      exactTiming: verses.some((v) => v.surahStartMs !== undefined && v.surahEndMs !== undefined),
+      // Reflect full-surah validation; estimated fallback timestamps are never "exact".
+      exactTiming: loaded.exactTiming,
     });
   });
 
