@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
-import { BookOpen, UserRound, LogIn, UserPlus, ArrowRight, AlertCircle } from 'lucide-react';
+import {
+  BookOpen,
+  UserRound,
+  LogIn,
+  UserPlus,
+  ArrowRight,
+  AlertCircle,
+  MailCheck,
+} from 'lucide-react';
 import type { UiStrings } from '../utils/i18n';
 import {
   continueAsGuest,
   createAccount,
+  isCloudAuthEnabled,
   login,
+  type AuthError,
   type AuthMode,
 } from '../utils/authStorage';
 
@@ -19,15 +29,24 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const errorText = (code: 'short' | 'exists' | 'wrong' | 'network') =>
+  const errorText = (code: AuthError) =>
     code === 'exists'
       ? ui.authErrorExists
       : code === 'wrong'
       ? ui.authErrorWrong
       : code === 'network'
       ? ui.authErrorNetwork
+      : code === 'email'
+      ? ui.authErrorEmail
+      : code === 'weak'
+      ? ui.authErrorWeak
+      : code === 'unconfirmed'
+      ? ui.authErrorUnconfirmed
+      : code === 'rate'
+      ? ui.authErrorRate
       : ui.authErrorShort;
 
   const handleGuest = () => {
@@ -38,6 +57,7 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
+    setNotice('');
     setBusy(true);
     const result =
       mode === 'login'
@@ -46,6 +66,13 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
     setBusy(false);
     if (!result.ok) {
       setError(errorText(result.error));
+      return;
+    }
+    if (result.needsConfirmation) {
+      // Supabase emailed a confirmation link; the account works only after it is opened.
+      setMode('login');
+      setPassword('');
+      setNotice(ui.authConfirmSent);
       return;
     }
     onDone('account', result.username);
@@ -110,6 +137,7 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
                 onClick={() => {
                   setMode('login');
                   setError('');
+                  setNotice('');
                 }}
                 className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
                   mode === 'login' ? 'bg-[#17785D] text-white' : 'text-[#9BA8A1] hover:text-[#F4F1EA]'
@@ -122,6 +150,7 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
                 onClick={() => {
                   setMode('signup');
                   setError('');
+                  setNotice('');
                 }}
                 className={`min-h-[38px] rounded-lg text-xs font-bold transition-colors ${
                   mode === 'signup' ? 'bg-[#17785D] text-white' : 'text-[#9BA8A1] hover:text-[#F4F1EA]'
@@ -132,11 +161,12 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
             </div>
 
             <label className="block text-xs font-semibold text-[#9BA8A1]">
-              {ui.authUsername}
+              {isCloudAuthEnabled ? ui.authEmail : ui.authUsername}
               <input
-                type="text"
+                type={isCloudAuthEnabled ? 'email' : 'text'}
                 value={username}
-                autoComplete="username"
+                autoComplete={isCloudAuthEnabled ? 'email' : 'username'}
+                dir={isCloudAuthEnabled ? 'ltr' : undefined}
                 onChange={(e) => setUsername(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-[#1D3028] bg-[#0B1511] px-3 py-2.5 text-sm font-normal text-[#F4F1EA] outline-none focus:border-[#1E8A6B]"
               />
@@ -152,6 +182,13 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
                 className="mt-1 w-full rounded-xl border border-[#1D3028] bg-[#0B1511] px-3 py-2.5 text-sm font-normal text-[#F4F1EA] outline-none focus:border-[#1E8A6B]"
               />
             </label>
+
+            {notice ? (
+              <p className="flex items-start gap-1.5 rounded-xl border border-[#1E8A6B]/50 bg-[#14352B] px-3 py-2 text-[11px] leading-relaxed text-[#AEE5D2]">
+                <MailCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {notice}
+              </p>
+            ) : null}
 
             {error ? (
               <p className="flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-950/40 px-3 py-2 text-[11px] text-red-200">
@@ -178,6 +215,7 @@ export const WelcomeAuth: React.FC<WelcomeAuthProps> = ({ ui, onDone }) => {
               onClick={() => {
                 setView('choose');
                 setError('');
+                setNotice('');
               }}
               className="w-full text-center text-[11px] font-semibold text-[#9BA8A1] hover:text-[#F4F1EA]"
             >

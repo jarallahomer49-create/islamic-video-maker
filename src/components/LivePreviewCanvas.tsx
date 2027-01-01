@@ -1,5 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Film, Image as ImageIcon, Loader2, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import {
+  Film,
+  Image as ImageIcon,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import type {
   BgLoopMode,
   HadithSlide,
@@ -16,6 +27,22 @@ import {
   formatTimecode,
   getBackgroundAtTime,
 } from '../utils/timeline';
+
+// Safari (and iOS WebKit) only expose the prefixed Fullscreen API
+type FullscreenDocument = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+type FullscreenElement = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+};
+
+const CONTROLS_HIDE_DELAY_MS = 3000;
+
+const getFullscreenElement = (): Element | null => {
+  const doc = document as FullscreenDocument;
+  return document.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+};
 
 interface LivePreviewCanvasProps {
   mode: StudioMode;
@@ -64,12 +91,124 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
   const [mediaTick, setMediaTick] = useState(0);
   const ambientClockRef = useRef(0);
 
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const hideControlsTimerRef = useRef<number | null>(null);
+  // True when the browser has no element Fullscreen API (iPhone Safari): the stage is then
+  // pinned over the page with CSS instead.
+  const pseudoFullscreenRef = useRef(false);
+
   const scheduledBgInfo = getBackgroundAtTime(currentTimeMs, backgrounds, bgLoopMode, totalDurationMs);
   const activeBg = !isPlaying && previewBgOverride ? previewBgOverride : scheduledBgInfo.asset;
   const activeBgInfo =
     !isPlaying && previewBgOverride
       ? { asset: previewBgOverride, localTimeSec: 0, crossfadeAlpha: 0 }
       : scheduledBgInfo;
+
+  const enterFullscreen = async () => {
+    const el = stageRef.current as FullscreenElement | null;
+    if (!el) return;
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+      else throw new Error('FULLSCREEN_UNSUPPORTED');
+      // Native mode: the fullscreenchange listener below flips the state.
+    } catch {
+      pseudoFullscreenRef.current = true;
+      setIsFullscreen(true);
+    }
+  };
+
+  const exitFullscreen = async () => {
+    if (getFullscreenElement()) {
+      const doc = document as FullscreenDocument;
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else await doc.webkitExitFullscreen?.();
+      } catch {
+        // The fullscreenchange listener reports the real state.
+      }
+      return;
+    }
+    pseudoFullscreenRef.current = false;
+    setIsFullscreen(false);
+  };
+
+  const toggleFullscreen = () => {
+    if (isFullscreen) void exitFullscreen();
+    else void enterFullscreen();
+  };
+
+  const revealControls = () => {
+    setControlsVisible(true);
+    if (hideControlsTimerRef.current !== null) window.clearTimeout(hideControlsTimerRef.current);
+    hideControlsTimerRef.current = null;
+    // While paused the controls stay up so the user can always resume or leave
+    if (isPlaying) {
+      hideControlsTimerRef.current = window.setTimeout(
+        () => setControlsVisible(false),
+        CONTROLS_HIDE_DELAY_MS
+      );
+    }
+  };
+
+  // Keep React state in step with the browser (Esc key, system gestures, etc.)
+  useEffect(() => {
+    const sync = () => {
+      if (getFullscreenElement() === stageRef.current) {
+        pseudoFullscreenRef.current = false;
+        setIsFullscreen(true);
+      } else if (!pseudoFullscreenRef.current) {
+        setIsFullscreen(false);
+      }
+    };
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+      if (hideControlsTimerRef.current !== null) window.clearTimeout(hideControlsTimerRef.current);
+      if (getFullscreenElement() === stageRef.current) void document.exitFullscreen?.();
+    };
+  }, []);
+
+  // Show the controls on entry and whenever play state changes; hide them only while playing
+  useEffect(() => {
+    if (!isFullscreen) {
+      if (hideControlsTimerRef.current !== null) window.clearTimeout(hideControlsTimerRef.current);
+      hideControlsTimerRef.current = null;
+      setControlsVisible(true);
+      return;
+    }
+    revealControls();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFullscreen, isPlaying]);
+
+  // Esc (CSS fallback only; native mode handles it) and Space for play/pause
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && pseudoFullscreenRef.current) {
+        void exitFullscreen();
+        return;
+      }
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (event.code === 'Space' && tag !== 'BUTTON' && tag !== 'INPUT') {
+        event.preventDefault();
+        onTogglePlay();
+        revealControls();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    if (pseudoFullscreenRef.current) document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFullscreen, isPlaying]);
 
   const quranCycleMs = verses.length > 0 ? verses[verses.length - 1].endMs : 0;
   const effectiveVerseTimeMs =
@@ -304,8 +443,26 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
       </div>
 
       {/* Deep obsidian stage frame around live canvas */}
-      <div className="relative flex min-h-[210px] flex-1 items-center justify-center rounded-xl bg-[#070E0B] p-3 ring-1 ring-[#1D3028] sm:min-h-[320px] md:min-h-[520px] md:p-6">
-        <div className={`relative overflow-hidden rounded-lg border border-white/10 shadow-2xl ${stageAspectClass}`}>
+      {/* The same two wrappers are reused in fullscreen (only classes change) so the canvas element is never remounted */}
+      <div
+        ref={stageRef}
+        onPointerMove={isFullscreen ? revealControls : undefined}
+        onPointerDown={isFullscreen ? revealControls : undefined}
+        className={
+          isFullscreen
+            ? `fixed inset-0 z-[100] flex items-center justify-center bg-black ${
+                controlsVisible ? '' : 'cursor-none'
+              }`
+            : 'relative flex min-h-[210px] flex-1 items-center justify-center rounded-xl bg-[#070E0B] p-3 ring-1 ring-[#1D3028] sm:min-h-[320px] md:min-h-[520px] md:p-6'
+        }
+      >
+        <div
+          className={
+            isFullscreen
+              ? 'relative h-full w-full overflow-hidden'
+              : `relative overflow-hidden rounded-lg border border-white/10 shadow-2xl ${stageAspectClass}`
+          }
+        >
           <canvas
             ref={canvasRef}
             data-testid="preview-canvas"
@@ -321,6 +478,77 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
             </div>
           )}
         </div>
+
+        {isFullscreen ? (
+          <div
+            className={`pointer-events-none absolute inset-0 z-10 transition-opacity duration-300 ${
+              controlsVisible ? 'opacity-100' : 'opacity-0'
+            }`}
+          >
+            <div className="pointer-events-auto absolute end-3 top-3 sm:end-5 sm:top-5">
+              <button
+                type="button"
+                onClick={() => void exitFullscreen()}
+                aria-label={ui.fullscreenExit}
+                title={ui.fullscreenExit}
+                className="flex min-h-[44px] items-center gap-2 rounded-xl border border-white/25 bg-black/65 px-3.5 text-xs font-bold text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/85"
+              >
+                <Minimize2 className="h-5 w-5" aria-hidden="true" />
+                <span className="hidden sm:inline">{ui.fullscreenExit}</span>
+              </button>
+            </div>
+
+            <div className="pointer-events-auto absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent px-3 pb-4 pt-12 sm:px-6 sm:pb-6">
+              <div className="flex items-center gap-3" dir="ltr">
+                <button
+                  type="button"
+                  onClick={onTogglePlay}
+                  aria-label={isPlaying ? ui.pausePreview : ui.playPreview}
+                  title={isPlaying ? ui.pausePreview : ui.playPreview}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#17785D] text-white shadow-lg transition-colors hover:bg-[#1E8A6B]"
+                >
+                  {isPlaying ? (
+                    <Pause className="h-6 w-6" aria-hidden="true" />
+                  ) : (
+                    <Play className="h-6 w-6" aria-hidden="true" />
+                  )}
+                </button>
+                <span className="w-14 shrink-0 font-mono text-xs font-medium text-white tabular-nums sm:w-16 sm:text-sm">
+                  {formatTimecode(currentTimeMs)}
+                </span>
+                <label htmlFor="timeline-scrubber-fullscreen" className="sr-only">
+                  شريط التمرير الزمني
+                </label>
+                <input
+                  id="timeline-scrubber-fullscreen"
+                  type="range"
+                  min={0}
+                  max={Math.max(1000, totalDurationMs)}
+                  step={250}
+                  value={Math.min(currentTimeMs, Math.max(1000, totalDurationMs))}
+                  onChange={(e) => onSeek(Number(e.target.value))}
+                  className="h-2 min-w-0 flex-1 cursor-pointer accent-[#2FA37F]"
+                />
+                <span className="w-14 shrink-0 text-right font-mono text-xs text-white/70 tabular-nums sm:w-16 sm:text-sm">
+                  {formatTimecode(totalDurationMs)}
+                </span>
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  aria-label={isMuted ? 'إلغاء كتم الصوت' : 'كتم الصوت'}
+                  title={isMuted ? 'تشغيل الصوت' : 'كتم الصوت'}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-black/50 text-white transition-colors hover:bg-black/75"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-5 w-5 text-red-400" aria-hidden="true" />
+                  ) : (
+                    <Volume2 className="h-5 w-5 text-[#66D1B0]" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-4 space-y-3 border-t border-[#1D3028] pt-4">
@@ -388,6 +616,17 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
               ) : (
                 <Volume2 className="h-4 w-4 text-[#66D1B0]" aria-hidden="true" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-label={ui.fullscreenEnter}
+              title={ui.fullscreenEnter}
+              className="flex min-h-[42px] items-center gap-2 rounded-xl border border-[#1D3028] bg-[#13221C] px-3 text-xs font-semibold text-[#F4F1EA] transition-colors hover:border-[#1E8A6B] hover:text-[#66D1B0]"
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{ui.fullscreenEnter}</span>
             </button>
           </div>
         </div>
