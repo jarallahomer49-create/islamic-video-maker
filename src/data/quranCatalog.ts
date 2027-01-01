@@ -1,6 +1,5 @@
 import type { ReciterMeta, SurahMeta, QuranVerse } from '../types/studio';
-// @ts-ignore - Vite and tsx load this generated JSON module at build/runtime.
-import verifiedRecitersJson from './verifiedReciters.json';
+import verifiedRecitersJson from './verifiedReciters.json' with { type: 'json' };
 
 const DEFAULT_RECITERS: ReciterMeta[] = [
   {
