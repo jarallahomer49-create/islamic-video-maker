@@ -8,7 +8,6 @@ import { CURATED_HADITHS } from './data/hadithCatalog';
 import { BUILTIN_MEDIA_ASSETS } from './data/mediaCatalog';
 import {
   buildMp3QuranSurahUrl,
-  FALLBACK_FATIHA_VERSES,
   RECITERS,
   SURAHS_CATALOG,
 } from './data/quranCatalog';
@@ -64,42 +63,6 @@ import {
 import { WelcomeAuth } from './components/WelcomeAuth';
 import { getLangMeta, getUiStrings, type UiLangCode } from './utils/i18n';
 
-// Official mp3quran.net ayat_timing ms values for Sheikh Muhammad al-Luhaidan (readId=107, Surah Al-Fatihah)
-const LUHAIDAN_FATIHA_TIMINGS: Array<[number, number]> = [
-  [0, 8937],
-  [8937, 13020],
-  [13020, 15068],
-  [15068, 18300],
-  [18300, 22830],
-  [22830, 26910],
-  [26910, 40530],
-];
-
-function buildInitialFatihaVerses(): QuranVerse[] {
-  const reciter = RECITERS[0];
-  const proxiedUrl = `/api/proxy/audio?url=${encodeURIComponent(
-    buildMp3QuranSurahUrl(reciter.mp3QuranBaseUrl, 1)
-  )}`;
-  let cursor = 0;
-  return FALLBACK_FATIHA_VERSES.map((v, idx) => {
-    const [surahStartMs, surahEndMs] = LUHAIDAN_FATIHA_TIMINGS[idx] || [cursor, cursor + v.durationMs];
-    const durationMs = Math.max(1000, surahEndMs - surahStartMs);
-    const startMs = cursor;
-    const endMs = startMs + durationMs;
-    cursor = endMs;
-    return {
-      ...v,
-      audioUrl: proxiedUrl,
-      surahAudioUrl: proxiedUrl,
-      surahStartMs,
-      surahEndMs,
-      durationMs,
-      startMs,
-      endMs,
-    };
-  });
-}
-
 export default function App() {
   const [mode, setMode] = useState<StudioMode>('quran');
   const [uiLang, setUiLang] = useState<UiLangCode>('ar');
@@ -127,7 +90,7 @@ export default function App() {
   const [quranRepeatMode, setQuranRepeatMode] = useState<QuranRepeatMode>('count');
   const [repeatCount, setRepeatCount] = useState(1);
   const [targetMinutes, setTargetMinutes] = useState(0);
-  const [verses, setVerses] = useState<QuranVerse[]>(() => buildInitialFatihaVerses());
+  const [verses, setVerses] = useState<QuranVerse[]>([]);
   const [isLoadingVerses, setIsLoadingVerses] = useState(false);
   const [isPreviewingReciter, setIsPreviewingReciter] = useState(false);
 
