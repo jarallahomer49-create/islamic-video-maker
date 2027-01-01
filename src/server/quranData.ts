@@ -88,6 +88,8 @@ interface EditionAyah {
   s: number;
   a: number;
   t: string;
+  j?: number;
+  h?: number;
 }
 type EditionMap = Map<number, EditionAyah[]>;
 const editionMemoryCache = new Map<string, EditionMap>();
@@ -150,7 +152,12 @@ async function fetchWholeEdition(edition: string): Promise<EditionMap> {
         data?: {
           surahs?: Array<{
             number: number;
-            ayahs?: Array<{ numberInSurah: number; text: string }>;
+            ayahs?: Array<{
+              numberInSurah: number;
+              text: string;
+              juz?: number;
+              hizbQuarter?: number;
+            }>;
           }>;
         };
       };
@@ -163,6 +170,8 @@ async function fetchWholeEdition(edition: string): Promise<EditionMap> {
             s: surah.number,
             a: ayah.numberInSurah,
             t: String(ayah.text || '').replace(/^\uFEFF/, ''),
+            ...(Number.isInteger(ayah.juz) ? { j: ayah.juz } : {}),
+            ...(Number.isInteger(ayah.hizbQuarter) ? { h: ayah.hizbQuarter } : {}),
           });
         }
       }
@@ -487,6 +496,8 @@ export async function loadFullSurahVerses(
             numberInSurah: ayahNum,
             surahNumber: safeSurah,
             surahName: surahMeta.name,
+            ...(ayah.j ? { juz: ayah.j } : {}),
+            ...(ayah.h ? { hizb: Math.ceil(ayah.h / 4) } : {}),
             text: ayah.t,
             translation,
             audioUrl: proxiedSurahAudioUrl,

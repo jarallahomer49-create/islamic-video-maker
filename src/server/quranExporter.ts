@@ -424,6 +424,38 @@ return typeof value === 'boolean' ? value : fallback;
 function safeHex(value: unknown, fallback: string): string {
 return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
 }
+function sanitizeOverlays(raw: unknown): NonNullable<VideoStyleSettings['overlays']> {
+if (!Array.isArray(raw)) return [];
+const positions = ['top', 'bottom', 'center', 'top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+const platforms = ['youtube', 'tiktok', 'instagram', 'telegram', 'none'] as const;
+return raw.slice(0, 50).flatMap((item) => {
+if (!item || typeof item !== 'object') return [];
+const src = item as Record<string, unknown>;
+const id = safeString(src.id, 80);
+if (!/^[a-z0-9-]+$/.test(id)) return [];
+const pos = positions.includes(src.position as (typeof positions)[number])
+? (src.position as (typeof positions)[number])
+: 'bottom';
+const platform = platforms.includes(src.platform as (typeof platforms)[number])
+? (src.platform as (typeof platforms)[number])
+: undefined;
+const size = Number(src.size);
+const opacity = Number(src.opacity);
+const imageData = safeString(src.imageData, 2_900_000);
+return [{
+id,
+color: safeHex(src.color, '#E7C873'),
+position: pos,
+size: Number.isFinite(size) ? Math.max(45, Math.min(170, Math.round(size))) : 100,
+opacity: Number.isFinite(opacity) ? Math.max(0, Math.min(100, Math.round(opacity))) : 88,
+...(typeof src.text === 'string' ? { text: safeString(src.text, 80) } : {}),
+...(platform ? { platform } : {}),
+...(imageData && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(imageData)
+? { imageData }
+: {}),
+}];
+});
+}
 function sanitizeStyle(raw: unknown): VideoStyleSettings {
 const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
 const fontFamily =
@@ -453,6 +485,7 @@ showReciterName: safeBool(src.showReciterName, true),
 showTranslation: safeBool(src.showTranslation, false),
 translationLang: sanitizeTranslationLang(src.translationLang),
 aspectRatio: ratio,
+overlays: sanitizeOverlays(src.overlays),
 };
 }
 function sanitizeBackgrounds(raw: unknown): MediaAsset[] {
@@ -1006,6 +1039,14 @@ message: `جاري تجهيز التلاوة (${downloaded}/${uniqueSurahs.lengt
 const { width, height } = getResolutionDimensions(request.style.aspectRatio, request.quality);
 const canvas = canvasMod.createCanvas(width, height);
 const ctx = canvas.getContext('2d');
+const overlayImages: Record<string, CanvasImageSource> = {};
+for (const overlay of request.style.overlays || []) {
+if (!overlay.imageData) continue;
+const separator = overlay.imageData.indexOf(',');
+if (separator < 0) continue;
+const image = await canvasMod.loadImage(Buffer.from(overlay.imageData.slice(separator + 1), 'base64'));
+overlayImages[overlay.id] = image as unknown as CanvasImageSource;
+}
 const framesDir = path.join(record.dir, 'frames');
 const blocksDir = path.join(record.dir, 'blocks');
 await fsp.mkdir(framesDir, { recursive: true });
@@ -1188,6 +1229,7 @@ ctx: ctx as unknown as CanvasRenderingContext2D,
 width,
 height,
 timeMs: seg.timeMs + 500,
+durationMs: totalMs,
 localBgSec: bgInfo.localTimeSec,
 mode: 'quran',
 verse: seg.verse,
@@ -1198,6 +1240,7 @@ bgImageElement: null,
 crossfadeAlpha: 0,
 reciterName: request.reciterName,
 translationDir,
+overlayImages,
 });
 const png = canvas.toBuffer('image/png');
 const framePath = path.join(framesDir, `b${block.id}_${fi}.png`);
@@ -1211,6 +1254,7 @@ ctx: ctx as unknown as CanvasRenderingContext2D,
 width,
 height,
 timeMs: seg.timeMs + 500,
+durationMs: totalMs,
 localBgSec: bgInfo.localTimeSec,
 mode: 'quran',
 verse: seg.verse,
@@ -1221,6 +1265,7 @@ bgImageElement: bgImg as unknown as HTMLImageElement | null,
 crossfadeAlpha: bgInfo.crossfadeAlpha,
 reciterName: request.reciterName,
 translationDir,
+overlayImages,
 });
 const jpg = canvas.toBuffer('image/jpeg', JPEG_QUALITY);
 const framePath = path.join(framesDir, `b${block.id}_${fi}.jpg`);

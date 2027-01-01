@@ -2,9 +2,29 @@ import type {
   HadithSlide,
   MediaAsset,
   QuranVerse,
+  StudioOverlaySetting,
   StudioMode,
   VideoStyleSettings,
 } from '../types/studio';
+import { drawStudioOverlays } from './studioOverlays';
+
+export async function preloadStudioOverlayImages(
+  overlays: StudioOverlaySetting[] = []
+): Promise<Record<string, CanvasImageSource>> {
+  const images = overlays.filter((overlay) => overlay.imageData);
+  if (images.length === 0 || typeof Image === 'undefined') return {};
+
+  const loaded = await Promise.all(images.map(async (overlay) => {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error(`تعذر تحميل صورة الإضافة: ${overlay.id}`));
+      image.src = overlay.imageData!;
+    });
+    return [overlay.id, image] as const;
+  }));
+  return Object.fromEntries(loaded);
+}
 
 export interface RenderFrameInput {
   ctx: CanvasRenderingContext2D;
@@ -20,10 +40,12 @@ export interface RenderFrameInput {
   bgImageElement?: HTMLImageElement | null;
   bgVideoElement?: HTMLVideoElement | null;
   crossfadeAlpha?: number;
+  durationMs?: number;
   reciterName?: string;
   translationDir?: 'rtl' | 'ltr';
   /** Draws only the dimming layers and text, so FFmpeg can composite them over the real video. */
   transparentBackground?: boolean;
+  overlayImages?: Record<string, CanvasImageSource>;
 }
 
 function drawCoverImage(
@@ -181,9 +203,11 @@ export function renderStudioFrame(input: RenderFrameInput): void {
     bgImageElement,
     bgVideoElement,
     crossfadeAlpha = 0,
+    durationMs,
     reciterName,
     translationDir = 'ltr',
     transparentBackground = false,
+    overlayImages,
   } = input;
 
   ctx.save();
@@ -415,6 +439,19 @@ export function renderStudioFrame(input: RenderFrameInput): void {
     }
 
     ctx.restore();
+    drawStudioOverlays({
+      ctx,
+      width,
+      height,
+      timeMs,
+      durationMs,
+      mode,
+      verse,
+      hadithSlide,
+      reciterName,
+      overlays: style.overlays,
+      overlayImages,
+    });
     ctx.restore();
     return;
   }
@@ -521,5 +558,18 @@ export function renderStudioFrame(input: RenderFrameInput): void {
   }
 
   ctx.restore();
+  drawStudioOverlays({
+    ctx,
+    width,
+    height,
+    timeMs,
+    durationMs,
+    mode,
+    verse,
+    hadithSlide,
+    reciterName,
+    overlays: style.overlays,
+    overlayImages,
+  });
   ctx.restore();
 }

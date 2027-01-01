@@ -54,6 +54,8 @@ export interface QuranVerse {
   numberInSurah: number;
   surahNumber: number;
   surahName: string;
+  juz?: number;
+  hizb?: number;
   text: string;
   translation?: string;
   audioUrl: string; // direct playable URL (either continuous surah or ayah fallback)
@@ -162,6 +164,29 @@ export interface VideoStyleSettings {
   showTranslation: boolean;
   translationLang: string;
   aspectRatio: AspectRatio;
+  overlays?: StudioOverlaySetting[];
+}
+
+export type StudioOverlayPosition =
+  | 'top'
+  | 'bottom'
+  | 'center'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+
+export type StudioOverlayPlatform = 'youtube' | 'tiktok' | 'instagram' | 'telegram' | 'none';
+
+export interface StudioOverlaySetting {
+  id: string;
+  color: string;
+  position: StudioOverlayPosition;
+  size: number;
+  opacity: number;
+  text?: string;
+  platform?: StudioOverlayPlatform;
+  imageData?: string;
 }
 
 export interface ExportPartSummary {

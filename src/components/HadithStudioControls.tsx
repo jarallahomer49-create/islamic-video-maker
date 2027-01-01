@@ -30,6 +30,7 @@ import { formatTimecode } from '../utils/timeline';
 import { BackgroundPickerPanel } from './BackgroundPickerPanel';
 import { ASPECT_RATIO_OPTIONS } from './QuranStudioControls';
 import { TypographyStylePanel } from './TypographyStylePanel';
+import { StudioOverlaysPanel } from './StudioOverlaysPanel';
 
 interface HadithStudioControlsProps {
   selectedBook: string;
@@ -143,6 +144,7 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
     { num: 1, title: ui.step1Hadith },
     { num: 2, title: ui.step2Voice },
     { num: 3, title: ui.step3HadithStyle },
+    { num: 4, title: 'الإضافات' },
   ];
 
   const doneSet = useMemo(() => new Set(doneSteps), [doneSteps]);
@@ -182,7 +184,7 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
       className="order-2 flex min-w-0 flex-col rounded-2xl border border-[#1D3028] bg-[#0F1B16] shadow-md lg:sticky lg:top-[87px] lg:order-1 lg:max-h-[calc(100vh-103px)]"
     >
       {/* Numbered Stepper Tabs */}
-      <div className="grid grid-cols-3 gap-1 rounded-t-2xl border-b border-[#1D3028] bg-[#0B1511] p-1.5">
+      <div className="grid grid-cols-4 gap-1 rounded-t-2xl border-b border-[#1D3028] bg-[#0B1511] p-1.5">
         {STEPS.map((st) => {
           const active = activeStep === st.num;
           const done = doneSet.has(st.num) && !active;
@@ -796,6 +798,7 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
             )}
           </div>
         )}
+        {activeStep === 4 && <StudioOverlaysPanel style={style} onChange={onStyleChange} />}
       </div>
 
       {/* Step Footer Navigation: pinned to the bottom of the panel so "Next Step" is always reachable */}
@@ -812,7 +815,7 @@ export const HadithStudioControls: React.FC<HadithStudioControlsProps> = ({
           {ui.prevStep}
         </button>
         <span className="text-xs font-medium text-[#9BA8A1] tabular-nums">
-          {ui.stepOf} {activeStep} / 3
+          {activeStep === 4 ? 'الإضافات' : `${ui.stepOf} ${activeStep} / 3`}
         </span>
         {activeStep < 3 ? (
           <button

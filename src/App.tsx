@@ -142,6 +142,7 @@ export default function App() {
     showTranslation: false,
     translationLang: 'en.sahih',
     aspectRatio: '16:9',
+    overlays: [],
   });
 
   // Export Modal & Progress State

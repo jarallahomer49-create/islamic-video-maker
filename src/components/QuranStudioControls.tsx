@@ -31,6 +31,7 @@ import type { UiStrings } from '../utils/i18n';
 import { formatTimecode } from '../utils/timeline';
 import { BackgroundPickerPanel } from './BackgroundPickerPanel';
 import { TypographyStylePanel } from './TypographyStylePanel';
+import { StudioOverlaysPanel } from './StudioOverlaysPanel';
 
 interface QuranStudioControlsProps {
   selectedSurahStart: number;
@@ -211,6 +212,7 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
     { num: 2, title: ui.step2Bg },
     { num: 3, title: ui.step3Text },
     { num: 4, title: ui.step4Size },
+    { num: 5, title: 'الإضافات' },
   ];
 
   const doneSet = useMemo(() => new Set(doneSteps), [doneSteps]);
@@ -282,7 +284,7 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
       className="order-2 flex min-w-0 flex-col rounded-2xl border border-[#1D3028] bg-[#0F1B16] shadow-md lg:sticky lg:top-[87px] lg:order-1 lg:max-h-[calc(100vh-103px)]"
     >
       {/* Numbered Stepper Tabs */}
-      <div className="grid grid-cols-2 gap-1 rounded-t-2xl border-b border-[#1D3028] bg-[#0B1511] p-1.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1 rounded-t-2xl border-b border-[#1D3028] bg-[#0B1511] p-1.5 sm:grid-cols-5">
         {STEPS.map((st) => {
           const active = activeStep === st.num;
           const done = doneSet.has(st.num) && !active;
@@ -876,6 +878,8 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
             </button>
           </div>
         )}
+
+        {activeStep === 5 && <StudioOverlaysPanel style={style} onChange={onStyleChange} />}
       </div>
 
       {/* Step Footer Quick Navigation: pinned to the bottom of the panel so "Next Step" is always reachable */}
@@ -892,7 +896,7 @@ export const QuranStudioControls: React.FC<QuranStudioControlsProps> = ({
           {ui.prevStep}
         </button>
         <span className="text-xs font-medium text-[#9BA8A1] tabular-nums">
-          {ui.stepOf} {activeStep} / 4
+          {activeStep === 5 ? 'الإضافات' : `${ui.stepOf} ${activeStep} / 4`}
         </span>
         {activeStep < 4 ? (
           <button

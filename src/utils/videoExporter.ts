@@ -21,7 +21,7 @@ import {
   type ExportLayout,
   type ExportPart,
 } from './exportPlanner';
-import { renderStudioFrame } from './canvasRenderer';
+import { preloadStudioOverlayImages, renderStudioFrame } from './canvasRenderer';
 import { getTranslationDir } from './i18n';
 import { getBackgroundAtTime } from './timeline';
 
@@ -373,6 +373,7 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
   const startedAt = Date.now();
   const isArabicUi = params.isArabicUi !== false;
   const totalDuration = Math.max(1000, Math.round(totalDurationMs));
+  const overlayImages = await preloadStudioOverlayImages(style.overlays || []);
   const translationDir = getTranslationDir(style.translationLang);
   const { width, height } = getResolutionDimensions(style.aspectRatio, quality);
 
@@ -577,6 +578,7 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
         width,
         height,
         timeMs,
+        durationMs: totalDuration,
         localBgSec: bgInfo.localTimeSec,
         mode: 'quran',
         verse: v,
@@ -587,6 +589,7 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
         crossfadeAlpha: bgInfo.crossfadeAlpha,
         reciterName,
         translationDir,
+        overlayImages,
       });
 
       const jpegBytes = await canvasToJpegUint8Array(canvas);
@@ -743,6 +746,7 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
           height,
           transparentBackground: Boolean(bgVideo),
           timeMs: segStart + 500,
+          durationMs: totalDuration,
           localBgSec: bgInfo.localTimeSec,
           mode,
           verse: mode === 'quran' ? (item as QuranVerse) : null,
@@ -753,6 +757,7 @@ export async function runChunkedVideoExport(params: ExportVideoParams): Promise<
           crossfadeAlpha: bgInfo.crossfadeAlpha,
           reciterName,
           translationDir,
+          overlayImages,
         });
 
         const frameBytes = bgVideo

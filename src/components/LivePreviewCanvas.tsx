@@ -321,6 +321,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
         width: previewDims.w,
         height: previewDims.h,
         timeMs: animTimeMs,
+        durationMs: totalDurationMs,
         localBgSec: isPlaying ? activeBgInfo.localTimeSec : animTimeMs / 1000,
         mode,
         verse: activeVerseInfo.verse,
@@ -344,7 +345,7 @@ export const LivePreviewCanvas: React.FC<LivePreviewCanvasProps> = ({
     }
 
     // Keep repainting smoothly when showing a video or procedural animated scene
-    const shouldAnimate = activeBg?.type === 'video';
+    const shouldAnimate = activeBg?.type === 'video' || (style.overlays?.length || 0) > 0;
     if (!shouldAnimate) return;
 
     let rafId = 0;
