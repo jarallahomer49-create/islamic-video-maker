@@ -209,6 +209,29 @@ function versesDiskPath(reciterId: string, translationLang: string, surah: numbe
   return path.join(QURAN_CACHE_DIR, `verses_${reciterId}_${safeLang}_${String(surah).padStart(3, '0')}.json`);
 }
 
+function hasCompleteOfficialTiming(verses: QuranVerse[], expectedAyahs: number): boolean {
+  if (!Array.isArray(verses) || verses.length !== expectedAyahs) return false;
+  let previousStart = -1;
+  let previousEnd = -1;
+  for (let index = 0; index < verses.length; index += 1) {
+    const verse = verses[index];
+    const start = Number(verse.surahStartMs);
+    const end = Number(verse.surahEndMs);
+    if (
+      verse.numberInSurah !== index + 1 ||
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end <= start ||
+      start < previousStart ||
+      end < previousEnd
+    ) return false;
+    previousStart = start;
+    previousEnd = end;
+  }
+  return true;
+}
+
 async function readCachedSurahVerses(
   reciterId: string,
   includeTranslation: boolean,
@@ -224,7 +247,12 @@ async function readCachedSurahVerses(
       exact?: boolean;
       verses?: QuranVerse[];
     };
-    if (!parsed?.exact || !Array.isArray(parsed.verses) || parsed.verses.length === 0) return null;
+    const expectedAyahs = SURAHS_CATALOG.find((item) => item.number === surah)?.numberOfAyahs ?? 0;
+    if (
+      !parsed?.exact ||
+      !Array.isArray(parsed.verses) ||
+      !hasCompleteOfficialTiming(parsed.verses, expectedAyahs)
+    ) return null;
     return parsed.verses;
   } catch {
     return null;
@@ -389,7 +417,21 @@ export async function loadFullSurahVerses(
     const translationAyahs = translationEdition?.get(safeSurah) || [];
     const mp3QuranTimings = timingData.timings;
     const ayahZeroStart = timingData.ayahZeroStart;
-    const useExact = mp3QuranTimings.size > 0;
+    // Never mix official timestamps with estimated durations. A partial API response
+    // is not an exact timeline and must not be cached or advertised as one.
+    const useExact =
+      arabicAyahs.length === surahMeta.numberOfAyahs &&
+      mp3QuranTimings.size === arabicAyahs.length &&
+      arabicAyahs.every((ayah) => {
+        const timing = mp3QuranTimings.get(ayah.a);
+        return Boolean(
+          timing &&
+          Number.isFinite(timing.start) &&
+          Number.isFinite(timing.end) &&
+          timing.start >= 0 &&
+          timing.end > timing.start
+        );
+      });
 
     if (arabicAyahs.length > 0) {
       exactTiming = useExact;
@@ -468,9 +510,12 @@ export async function loadFullSurahVerses(
   }
 
   // Never cache approximate timings — a later retry should replace them with exact data.
-  if (fullSurahVerses && exactTiming) {
+  if (fullSurahVerses && exactTiming && hasCompleteOfficialTiming(fullSurahVerses, surahMeta.numberOfAyahs)) {
     surahVersesCache.set(cacheKey, { timestamp: Date.now(), data: fullSurahVerses });
     if (includeTranslation) void writeCachedSurahVerses(reciter.id, translationLang, safeSurah, fullSurahVerses);
+  } else {
+    // Do not let an incomplete or estimated timeline masquerade as verified timing.
+    exactTiming = false;
   }
 
   return {
