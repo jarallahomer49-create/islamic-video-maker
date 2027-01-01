@@ -1,6 +1,8 @@
 import type { ReciterMeta, SurahMeta, QuranVerse } from '../types/studio';
+// @ts-ignore - Vite and tsx load this generated JSON module at build/runtime.
+import verifiedRecitersJson from './verifiedReciters.json';
 
-export const RECITERS: ReciterMeta[] = [
+const DEFAULT_RECITERS: ReciterMeta[] = [
   {
     id: 'luhaidan',
     name: 'محمد اللحيدان',
@@ -204,6 +206,18 @@ export const RECITERS: ReciterMeta[] = [
     mp3QuranReadId: 152,
     mp3QuranBaseUrl: 'https://cdn.mp3quran.net/audio/yasser-salama/r1/',
   },
+];
+
+const verifiedReciters = verifiedRecitersJson as ReciterMeta[];
+const verifiedReadIds = new Set(verifiedReciters.map((reciter) => reciter.mp3QuranReadId));
+const verifiedIds = new Set(verifiedReciters.map((reciter) => reciter.id));
+
+/** Verified official-timing reciters take precedence; the curated list remains a safe fallback. */
+export const RECITERS: ReciterMeta[] = [
+  ...verifiedReciters,
+  ...DEFAULT_RECITERS.filter(
+    (reciter) => !verifiedReadIds.has(reciter.mp3QuranReadId) && !verifiedIds.has(reciter.id)
+  ),
 ];
 
 export function buildMp3QuranSurahUrl(baseUrl: string, surahNumber: number): string {
