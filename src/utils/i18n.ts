@@ -302,6 +302,7 @@ export interface UiStrings {
   exportAspectLabel: string;
   exportAspectVertical: string;
   exportAspectHorizontal: string;
+  exportAspectCurrent: string;
   // Account / welcome
   welcomeTitle: string;
   welcomeSubtitle: string;
@@ -571,6 +572,7 @@ const DEFAULT_AR: UiStrings = {
   exportAspectLabel: 'أبعاد الفيديو',
   exportAspectVertical: 'طولي 9:16',
   exportAspectHorizontal: 'عرضي 16:9',
+  exportAspectCurrent: 'المقاس المختار: {ratio}',
   welcomeTitle: 'مرحباً بك في صانع الفيديوهات الإسلامية',
   welcomeSubtitle: 'ابدأ كضيف محلي فوراً، أو أنشئ حساباً لحفظ أعمالك والرجوع إليها.',
   welcomeGuest: 'ضيف محلي',
@@ -839,6 +841,7 @@ const DEFAULT_EN: UiStrings = {
   exportAspectLabel: 'Video size',
   exportAspectVertical: 'Vertical 9:16',
   exportAspectHorizontal: 'Horizontal 16:9',
+  exportAspectCurrent: 'Selected size: {ratio}',
   welcomeTitle: 'Welcome to Islamic Video Maker',
   welcomeSubtitle: 'Start instantly as a local guest, or create an account to keep your work.',
   welcomeGuest: 'Local guest',
