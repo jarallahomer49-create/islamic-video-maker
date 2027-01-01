@@ -21,8 +21,8 @@ const SURAH_AYAH_COUNTS = [
   7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,
   112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,
   59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,
-  52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,15,21,
-  11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5
+  52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,
+  21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6
 ] as const;
 
 function object(value: unknown): JsonObject {
@@ -103,6 +103,15 @@ async function verifySurah(readId: number, surah: number): Promise<boolean> {
   return true;
 }
 async function verifyRead(readId: number): Promise<boolean> {
+  // Confirm the official timing catalogue itself lists every surah for this read.
+  const surahPayload = await getJson(
+    'https://www.mp3quran.net/api/v3/ayat_timing/soar?read=' + readId
+  );
+  const availableSurahs = rows(surahPayload)
+    .map((row) => number(row.id))
+    .filter((id) => id >= 1 && id <= 114);
+  if (new Set(availableSurahs).size !== 114) return false;
+
   let nextSurah = 1;
   let failed = false;
   const worker = async () => {
@@ -151,7 +160,9 @@ async function main(): Promise<void> {
       if (id) reciterByReadId.set(id, { reciter, moshaf });
     }
   }
-  const reads114 = reads.filter((read) => number(read.soar_count) === 114 && number(read.id) > 0);
+  const reads114 = reads.filter((read) =>
+    number(read.soar_count) === 114 && number(read.id) > 0 && Boolean(text(read.folder_url))
+  );
   const badrV3 = reads114.filter((read) =>
     (text(read.name) + JSON.stringify(reciterByReadId.get(number(read.id))?.reciter ?? {}))
       .includes('بدر التركي')
